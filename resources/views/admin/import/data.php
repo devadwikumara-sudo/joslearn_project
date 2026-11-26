@@ -26,10 +26,15 @@
     @endforeach
 </nav>
 
-@if(! $isAdmin && in_array('nilai', $allowedTypes, true) && in_array('kehadiran', $allowedTypes, true))
+@if(! $isAdmin && $tab === 'nilai' && in_array('nilai', $allowedTypes, true))
     <div class="bar" style="margin-top:12px">
         <span class="sub">Pengisian nilai per siswa:</span>
         <a href="{{ route('guru.input-nilai-mapel') }}" class="btn o">Input Nilai Mapel</a>
+    </div>
+@elseif(! $isAdmin && in_array($tab, ['kehadiran', 'ekskul'], true) && in_array($tab, $allowedTypes, true))
+    <div class="bar" style="margin-top:12px">
+        <span class="sub">Input {{ $tab === 'kehadiran' ? 'kehadiran' : 'ekskul' }} per siswa:</span>
+        <a href="{{ route('guru.data-siswa.wali', ['fokus' => $tab, 'tahun_ajaran' => $tahunAjaranTerpilihId]) }}" class="btn o">Input {{ $tab === 'kehadiran' ? 'Kehadiran' : 'Ekskul' }}</a>
     </div>
 @endif
 
