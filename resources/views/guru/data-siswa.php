@@ -113,6 +113,9 @@
                                 ? 'ok'
                                 : (in_array($statusNama, ['Pindah keluar', 'Belum diatur'], true) ? 'w' : 'e');
                             $studentFilters = array_merge($queryFilters, ['q' => $filters['q'], 'st' => $filters['st'], 'kelas' => $filters['kelas']]);
+                            $detailFocusAnchor = in_array(request()->query('fokus'), ['kehadiran', 'ekskul'], true)
+                                ? '#rekam-akademik'
+                                : '';
                         @endphp
                         <tr>
                             <td><input type="checkbox" name="siswa_ids[]" value="{{ $murid->id }}" class="pilih-siswa" aria-label="Pilih {{ $murid->nama_lengkap }}"></td>
@@ -126,7 +129,7 @@
                             <td>{{ $murid->nama_ayah ?? $murid->nama_ibu ?? '-' }}</td>
                             <td><span class="bd {{ $badgeClass }}">{{ $statusNama }}</span></td>
                             <td style="white-space:nowrap">
-                                <a href="{{ route('guru.data-siswa.show', array_merge(['id' => $murid->id], $queryFilters)) }}" class="btn o" style="padding:4px 9px;font-size:12px">👁 Lihat</a>
+                                <a href="{{ route('guru.data-siswa.show', array_merge(['id' => $murid->id], $queryFilters)) }}{{ $detailFocusAnchor }}" class="btn o" style="padding:4px 9px;font-size:12px">👁 Lihat</a>
                                 <a href="{{ route('guru.data-siswa.pdf', array_merge(['id' => $murid->id], $studentFilters)) }}" class="btn a" style="padding:4px 9px;font-size:12px">⬇ PDF</a>
                             </td>
                         </tr>
