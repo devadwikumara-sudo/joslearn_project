@@ -85,6 +85,20 @@ class PdfCetakController extends Controller
     }
 
     /**
+     * Data dokumen cetak yang sama persis dengan halaman cetak web (register biodata, capaian
+     * nilai, kokurikuler, ekskul, kehadiran, kenaikan kelas), dipakai ulang oleh PDF aplikasi
+     * mobile agar isinya identik. Pemeriksaan hak akses menjadi tanggung jawab pemanggil:
+     * hanya kirim id siswa yang memang boleh dibaca.
+     *
+     * @param  array<int, int>  $siswaIds
+     * @return array<string, mixed>
+     */
+    public function dataDokumen(Request $request, array $siswaIds): array
+    {
+        return $this->renderDocumentView($request, $siswaIds, false)->getData();
+    }
+
+    /**
      * @return array<int, int>
      */
     private function studentIdsForTarget(Request $request, string $kelas, mixed $tahunAjaran, AksesGuru $aksesGuru): array
@@ -249,16 +263,21 @@ class PdfCetakController extends Controller
         if (! $sekolah) {
             $sekolah = (object) [
                 'nama' => 'SMA Negeri 1 Rejoso Nganjuk',
-                'npsn' => '20539744',
-                'alamat' => 'Jl. Raya Rejoso No. 1, Rejoso, Nganjuk',
-                'desa' => null,
-                'kelurahan' => null,
-                'kecamatan' => null,
-                'kabupaten' => null,
-                'provinsi' => null,
+                'npsn' => '20538396',
+                'alamat' => 'Jalan Yos Sudarso',
+                'desa' => 'Sidokare',
+                'kelurahan' => 'Sidokare',
+                'kecamatan' => 'Rejoso',
+                'kabupaten' => 'Nganjuk',
+                'provinsi' => 'Jawa Timur',
                 'nama_kepala_sekolah' => null,
                 'nip_kepala_sekolah' => null,
             ];
+        } else {
+            $namaSekolahNormal = trim((string) ($sekolah->nama ?? ''));
+            if ($namaSekolahNormal === '' || str_contains(strtolower($namaSekolahNormal), 'contoh')) {
+                $sekolah->nama = 'SMA Negeri 1 Rejoso Nganjuk';
+            }
         }
 
         // 2. Daftar Tahun Ajaran
@@ -491,27 +510,42 @@ class PdfCetakController extends Controller
             ];
         }
 
-        // 6. Cover Kelas (Sesuai prototype covers(ss, p))
-        $coverKelasList = [];
-        $showCover = ($isBatch || count($siswaItems) > 1 || $request->has('cover')) && ($optBio || $optNilai);
-        if ($showCover) {
-            foreach (array_keys($uniqueClasses) as $kNama) {
-                // Cari tahun angkatan tertua di kelas ini
-                $minTahun = null;
-                foreach ($siswaCollection as $s) {
-                    if ($s->tanggal_diterima && preg_match('/^(\d{4})/', $s->tanggal_diterima, $ym)) {
-                        $y = (int) $ym[1];
-                        if ($minTahun === null || $y < $minTahun) {
-                            $minTahun = $y;
-                        }
-                    }
-                }
-                $coverKelasList[] = [
-                    'kelas' => $kNama,
-                    'angkatan' => $minTahun ?: (date('Y') - 1),
-                ];
+        // Sampul selalu menjadi halaman pertama. Kelas dan angkatan dihitung dari
+        // riwayat/data siswa aktual, bukan nilai sampel yang sama untuk semua siswa.
+        $coverKelas = null;
+        $coverAngkatan = null;
+        foreach ($siswaCollection as $s) {
+            $riwayatAktif = $s->riwayatKelas
+                ->filter(fn (SiswaRiwayatKelas $rk): bool => $rk->status === 'Aktif')
+                ->sortBy(fn (SiswaRiwayatKelas $rk): string => $rk->tahunAjaran?->nama ?? '')
+                ->last();
+            $riwayatTerbaru = $riwayatAktif
+                ?? $s->riwayatKelas
+                    ->sortBy(fn (SiswaRiwayatKelas $rk): string => $rk->tahunAjaran?->nama ?? '')
+                    ->last();
+
+            if ($riwayatTerbaru?->kelas?->nama) {
+                $coverKelas = $riwayatTerbaru->kelas->nama;
+            }
+
+            $angkatanCandidates = [];
+            if ($s->tanggal_diterima && preg_match('/^(\d{4})/', (string) $s->tanggal_diterima, $match)) {
+                $angkatanCandidates[] = (int) $match[1];
+            }
+            if ($riwayatTerbaru?->tahunAjaran?->nama
+                && preg_match('/^(\d{4})/', (string) $riwayatTerbaru->tahunAjaran->nama, $match)) {
+                $angkatanCandidates[] = (int) $match[1];
+            }
+            if ($angkatanCandidates !== []) {
+                $angkatan = min($angkatanCandidates);
+                $coverAngkatan = $coverAngkatan === null ? $angkatan : min($coverAngkatan, $angkatan);
             }
         }
+        $coverKelasList = [[
+            'kelas' => $coverKelas ?: 'X-1',
+            'angkatan' => $coverAngkatan ?: 2023,
+        ]];
+        $showCover = true;
 
         $kktp = DB::table('sekolah_pengaturan')
             ->where('kunci', 'kktp')
