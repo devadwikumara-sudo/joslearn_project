@@ -11,6 +11,7 @@ use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
 use App\Services\AksesGuru;
+use App\Support\FotoSiswa;
 use App\Support\Semester;
 use App\Support\StudentSearch;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -226,7 +227,14 @@ class DataSiswaController extends Controller
     {
         $this->authorizeGuruStudent($request, $aksesGuru, $id);
         $siswa = SiswaBiodata::findOrFail($id);
-        $path = $siswa->foto;
+        $slot = $request->query('slot');
+        if ($slot === null) {
+            $path = $siswa->foto;
+        } elseif (is_string($slot) && array_key_exists($slot, FotoSiswa::SLOTS)) {
+            $path = $siswa->{$slot};
+        } else {
+            abort(404);
+        }
         abort_if(! $path, 404);
 
         $headers = [
@@ -348,7 +356,7 @@ class DataSiswaController extends Controller
         $validated = $request->validate([
             'tahun_ajaran' => ['required', 'integer', 'exists:sekolah_tahun_ajaran,id'],
             'kelas' => ['nullable', 'string', 'max:64'],
-            'st' => ['nullable', 'in:Aktif'],
+            'st' => ['nullable', 'in:Aktif,Lulus,Pindah keluar'],
             'q' => ['nullable', 'string', 'max:150'],
             'siswa_ids' => ['sometimes', 'array', 'min:1'],
             'siswa_ids.*' => ['required', 'integer', 'distinct', 'exists:siswa_biodata,id'],
@@ -507,7 +515,7 @@ class DataSiswaController extends Controller
         $validated = $request->validate([
             'tahun_ajaran' => ['required', 'string'],
             'kelas' => ['nullable', 'string', 'max:64'],
-            'st' => ['nullable', 'in:Aktif'],
+            'st' => ['nullable', 'in:Aktif,Lulus,Pindah keluar'],
             'q' => ['nullable', 'string', 'max:150'],
             'konfirmasi' => ['required', 'in:hapus'],
             'siswa_ids' => ['sometimes', 'array', 'min:1'],
