@@ -671,6 +671,159 @@ body {
     color: var(--jb-sky-300);
 }
 
+/* Password creation card */
+.jb-auth-body .jc {
+    justify-content: flex-start;
+    gap: 0;
+    padding: 22px 16px 16px;
+}
+
+.jb-auth-body .wh {
+    justify-content: center;
+    margin: 0 0 14px;
+}
+
+.jb-auth-body .wh-logo {
+    width: 48px;
+    height: 48px;
+}
+
+.jb-auth-body .wh-logo img {
+    width: 34px;
+    height: 34px;
+}
+
+.jb-auth-body .wh-text {
+    text-align: left;
+}
+
+.jb-auth-body .wh-title {
+    gap: 7px;
+}
+
+.jb-auth-body .wh-title b {
+    font-size: 17px;
+}
+
+.jb-auth-body .wh-text small {
+    font-size: 9.5px;
+}
+
+.jb-password-card {
+    width: 560px;
+    max-width: 100%;
+    padding: 24px 28px 20px;
+    background: #ffffff;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    color: #0f172a;
+    box-shadow: 0 20px 55px rgba(2, 12, 27, 0.38);
+}
+
+.jb-password-card h2 {
+    color: #0f172a;
+}
+
+.jb-password-card .ws {
+    color: #64748b;
+}
+
+.jb-password-card label {
+    color: #1e293b;
+}
+
+.jb-password-card .wic {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 8px;
+}
+
+.jb-password-card .pl {
+    display: table;
+    margin: 0 auto 8px;
+}
+
+.jb-password-card h2 {
+    margin: 0 0 4px;
+}
+
+.jb-password-card .ws {
+    margin-bottom: 10px;
+}
+
+.jb-password-form {
+    text-align: left;
+}
+
+.jb-password-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.jb-password-field label {
+    margin: 8px 0 5px;
+}
+
+.jb-password-field .wf input {
+    height: 42px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.jb-password-strength {
+    margin-top: 10px;
+    padding: 9px 11px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.jb-password-strength span {
+    color: #475569;
+}
+
+.jb-password-strength b {
+    color: #64748b;
+}
+
+.jb-password-rules {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+}
+
+.jb-password-rules > b {
+    color: #1d4ed8;
+}
+
+.jb-password-rule-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-top: 5px;
+}
+
+.jb-password-rule-list span {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    color: #475569;
+    font-size: 10.5px;
+    line-height: 1.35;
+}
+
+.jb-password-rule-list span.y {
+    color: #166534;
+}
+
+.jb-password-card .wb {
+    margin-top: 14px;
+}
+
+.jb-password-card .wfo {
+    margin: 12px 0 0;
+}
+
 /* ==========================================================================
    RESPONSIVE (Locked on desktop, scrollable on very small screens)
    ========================================================================== */
@@ -714,5 +867,32 @@ body {
         flex-direction: column;
         gap: 12px;
         align-items: flex-start;
+    }
+
+    .jb-password-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .jb-password-rule-list {
+        grid-template-columns: 1fr;
+        gap: 5px;
+    }
+
+    .jb-password-card {
+        max-width: 520px;
+        padding: 20px 20px 16px;
+    }
+
+    .jb-auth-body .jc {
+        justify-content: flex-start;
+        overflow-y: auto;
+    }
+
+    .jb-auth-body .wh {
+        margin-bottom: 10px;
+    }
+
+    .jb-auth-body .wft {
+        margin-top: 12px;
     }
 }
