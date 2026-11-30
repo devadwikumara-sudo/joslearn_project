@@ -537,7 +537,9 @@ class PdfCetakController extends Controller
         $coverAngkatan = null;
         foreach ($siswaCollection as $s) {
             $riwayatAktif = $s->riwayatKelas
-                ->filter(fn (SiswaRiwayatKelas $rk): bool => $rk->status === 'Aktif')
+                ->filter(fn (SiswaRiwayatKelas $rk): bool => $rk->status === 'Aktif'
+                    && (bool) ($rk->tahunAjaran?->sedang_berjalan === true || $rk->tahunAjaran?->sedang_berjalan === 1)
+                )
                 ->sortBy(fn (SiswaRiwayatKelas $rk): string => $rk->tahunAjaran?->nama ?? '')
                 ->last();
             $riwayatTerbaru = $riwayatAktif
