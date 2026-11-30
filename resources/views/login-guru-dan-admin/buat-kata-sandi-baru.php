@@ -13,7 +13,6 @@
 </head>
 <body class="jb-auth-body">
     <div class="jc">
-        <!-- Header Logo Instansi -->
         <div class="wh">
             <div class="wh-logo">
                 <img src="{{ asset('images/josbook-logo.png') }}" alt="Logo JosBook">
@@ -27,7 +26,7 @@
             </div>
         </div>
 
-        <div class="wcard">
+        <div class="wcard jb-password-card">
             <div class="wic">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -35,63 +34,64 @@
                 </svg>
             </div>
 
-            <div class="pl">
-                ● Langkah 3 dari 3: Amankan Akun
-            </div>
+            <div class="pl">Langkah 3 dari 3: Amankan Akun</div>
 
             <h2>Buat Kata Sandi Baru</h2>
-            <p class="ws">Buat kata sandi baru untuk mengamankan akun Anda.</p>
+            <p class="ws">Gunakan kata sandi yang kuat dan unik agar akun Anda tetap aman.</p>
 
             @if(isset($errors) && $errors->any())
             <div class="mban">
-                <b>Kesalahan</b>
+                <b>Penyimpanan gagal</b>
                 <small>{{ $errors->first() }}</small>
             </div>
             @endif
 
-            <form method="POST" action="{{ route('buat-kata-sandi-baru.post') }}">
+            <form class="jb-password-form" method="POST" action="{{ route('buat-kata-sandi-baru.post') }}">
                 @csrf
-                <label for="n_p">Kata Sandi Baru</label>
-                <div class="wf">
-                    <span class="wf-icon-left">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    </span>
-                    <input id="n_p" name="password" type="password" placeholder="••••••••••••••••" oninput="checkStrength(this.value)" required autofocus>
-                    <span class="eye" onclick="togglePassword('n_p')" title="Tampilkan / Sembunyikan sandi">
-                        <svg id="eye-icon-n_p" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </span>
+
+                <div class="jb-password-fields">
+                    <div class="jb-password-field">
+                        <label for="n_p">Kata Sandi Baru</label>
+                        <div class="wf">
+                            <input id="n_p" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" oninput="checkStrength(this.value)" required autofocus>
+                            <span class="eye" onclick="togglePassword('n_p')" title="Tampilkan / sembunyikan kata sandi">
+                                <svg id="eye-icon-n_p" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="jb-password-field">
+                        <label for="n_p2">Konfirmasi Kata Sandi Baru</label>
+                        <div class="wf">
+                            <input id="n_p2" name="password_confirmation" type="password" placeholder="Ulangi kata sandi baru" autocomplete="new-password" required>
+                            <span class="eye" onclick="togglePassword('n_p2')" title="Tampilkan / sembunyikan konfirmasi">
+                                <svg id="eye-icon-n_p2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="sb2" style="margin-top:12px">
+                <div class="sb2 jb-password-strength">
                     <span>Kekuatan Kata Sandi</span>
-                    <b id="str_label" style="color:var(--edu-blue-600)">● Lemah (0%)</b>
+                    <b id="str_label">Lemah (0%)</b>
                     <div><i id="str_bar" style="width:0%"></i></div>
                 </div>
 
-                <div class="rl" style="margin-top:12px">
-                    <b>ATURAN KEAMANAN SANDI</b>
-                    <span id="rule_len">Minimal 8 karakter</span>
-                    <span id="rule_comb">Gunakan kombinasi huruf dan angka</span>
-                    <span id="rule_strong">Jangan gunakan password yang mudah ditebak</span>
-                </div>
-
-                <label for="n_p2" style="margin-top:16px">Konfirmasi Kata Sandi Baru</label>
-                <div class="wf">
-                    <span class="wf-icon-left">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                    </span>
-                    <input id="n_p2" name="password_confirmation" type="password" placeholder="••••••••••••••••" required>
-                    <span class="eye" onclick="togglePassword('n_p2')" title="Tampilkan / Sembunyikan sandi">
-                        <svg id="eye-icon-n_p2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </span>
+                <div class="rl jb-password-rules">
+                    <b>PERSYARATAN KEAMANAN</b>
+                    <div class="jb-password-rule-list">
+                        <span id="rule_len">Minimal 8 karakter</span>
+                        <span id="rule_comb">Kombinasi huruf dan angka</span>
+                        <span id="rule_strong">Hindari kata sandi mudah ditebak</span>
+                    </div>
                 </div>
 
                 <button type="submit" class="wb">
-                    <span>SIMPAN KATA SANDI BARU &rarr;</span>
+                    <span>Simpan Kata Sandi Baru</span>
                 </button>
             </form>
 
-            <p class="wfo" style="margin-top:20px">
+            <p class="wfo">
                 <a href="{{ route('login') }}">&larr; Kembali ke Login</a>
             </p>
         </div>
