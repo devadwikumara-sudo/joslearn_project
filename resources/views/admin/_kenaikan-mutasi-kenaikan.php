@@ -124,8 +124,16 @@
     </div>
 </form>
 
-<div class="note" style="margin-top:14px">
-    ℹ <b>Catatan Sistem:</b> Wali kelas hanya dapat memproses kelas yang diampunya. Siswa kelas XII yang diproses otomatis berstatus <b>Lulus</b> dan masuk ke Data Alumni. Untuk memindahkan siswa antar kelas pada tahun berjalan, gunakan tombol perpindahan kelas (⇄) di Data Siswa.
+<div class="note" role="note" style="margin-top:14px;align-items:flex-start">
+    <span aria-hidden="true">ℹ</span>
+    <div>
+        <b>Catatan Sistem</b>
+        <ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">
+            <li>Wali kelas hanya dapat memproses kenaikan kelas untuk kelas yang diampunya.</li>
+            <li>Siswa kelas XII dengan keputusan Lulus otomatis berstatus <b>Lulus</b> dan masuk ke Data Alumni.</li>
+            <li>Untuk memindahkan siswa antar kelas pada tahun ajaran berjalan, gunakan tombol perpindahan kelas (⇄) di Data Siswa.</li>
+        </ul>
+    </div>
 </div>
 @endif
 
