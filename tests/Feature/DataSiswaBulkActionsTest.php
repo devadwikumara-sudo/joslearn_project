@@ -8,8 +8,10 @@ use App\Http\Controllers\Admin\LaporanController;
 use App\Models\Auth\Pengguna;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -421,6 +423,21 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertSee('id="student-form-panel"', false)
             ->assertSee('value="Nama Tetap Tersimpan"', false)
             ->assertSee('role="alert"', false);
+    }
+
+    public function test_photo_size_validation_message_is_in_indonesian(): void
+    {
+        $validator = Validator::make([
+            'foto_masuk_2x3_file' => UploadedFile::fake()->create('foto.jpg', 2049),
+        ], [
+            'foto_masuk_2x3_file' => ['file', 'max:2048'],
+        ]);
+
+        $this->assertFalse($validator->passes());
+        $this->assertSame(
+            'Ukuran foto masuk 2x3 tidak boleh melebihi 2048 kilobyte.',
+            $validator->errors()->first()
+        );
     }
 
     public function test_bulk_delete_requires_explicit_confirmation(): void
