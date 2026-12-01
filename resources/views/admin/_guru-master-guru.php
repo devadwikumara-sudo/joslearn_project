@@ -193,6 +193,9 @@
                         <option value="S2">S2</option>
                         <option value="S3">S3</option>
                         <option value="D3">D3</option>
+                        <option value="D4">D4</option>
+                        <option value="SMK">SMK</option>
+                        <option value="SMA">SMA</option>
                     </select>
                 </div>
                 <div>
