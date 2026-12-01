@@ -1355,6 +1355,18 @@ class TeacherClassPromotionTest extends TestCase
             ->assertSee('penugasan_mengajar[');
     }
 
+    public function test_teacher_edit_form_uses_the_application_base_path_for_updates(): void
+    {
+        $this->seedPromotionData();
+        $admin = $this->createUser('admin', 'admin', null);
+        $updateUrlTemplate = route('admin.data-guru.update', ['id' => '__GURU_ID__']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.guru-master', ['tab' => 'guru']))
+            ->assertOk()
+            ->assertSee('data-update-url-template="'.e($updateUrlTemplate).'"', false);
+    }
+
     public function test_combined_teacher_and_master_tabs_render_only_the_active_section(): void
     {
         [$year, , $sourceClass, , $teacher] = $this->seedPromotionData();
