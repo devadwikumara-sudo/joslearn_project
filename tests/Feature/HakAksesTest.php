@@ -69,6 +69,7 @@ class HakAksesTest extends TestCase
             ['post', '/admin/import/save-batch'],
             ['post', '/admin/kenaikan-kelas/proses'],
             ['post', '/admin/kenaikan-kelas/1/batalkan'],
+            ['post', '/admin/mutasi-siswa'],
             ['get', '/admin/alumni'],
             ['get', '/admin/alumni/export'],
             ['post', '/admin/alumni/1/batalkan-pindah-keluar'],

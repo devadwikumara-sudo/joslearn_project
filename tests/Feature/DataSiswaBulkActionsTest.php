@@ -520,9 +520,15 @@ class DataSiswaBulkActionsTest extends TestCase
         $graduatedStudentId = $this->createStudent('Siswa Lulus', 2, 1);
         $transferredStudentId = $this->createStudent('Siswa Pindah', 2, 2);
         $exitedStudentId = $this->createStudent('Siswa Keluar', 2, 1);
+        $deceasedStudentId = $this->createStudent('Siswa Meninggal', 2, 1);
         DB::table('siswa_biodata')->where('id', $graduatedStudentId)->update(['tahun_lulus' => '2026']);
         DB::table('siswa_riwayat_kelas')->where('siswa_id', $transferredStudentId)->update(['status' => 'Pindah keluar']);
         DB::table('siswa_biodata')->where('id', $exitedStudentId)->update(['tanggal_keluar' => '2026-10-01']);
+        DB::table('siswa_biodata')->where('id', $deceasedStudentId)->update([
+            'alasan_keluar' => 'Meninggal dunia',
+            'tanggal_keluar' => '2026-10-01',
+        ]);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', $deceasedStudentId)->update(['status' => 'Meninggal dunia']);
 
         $dashboard = app(DashboardAdminController::class)->index();
         $report = app(LaporanController::class)->index(Request::create('/admin/laporan', 'GET', [
@@ -531,9 +537,11 @@ class DataSiswaBulkActionsTest extends TestCase
         $dataSiswa = app(DataSiswaController::class)->index(Request::create('/admin/data-siswa'));
 
         $this->assertSame(2, $dashboard->getData()['totalSiswaAktif']);
+        $this->assertSame(2, $dashboard->getData()['totalMutasi']);
         $this->assertSame(2, array_sum(array_column($dashboard->getData()['komposisiKelas'], 'total')));
         $this->assertSame(2, $report->getData()['totalSiswa']);
         $this->assertSame(2, $dataSiswa->getData()['siswaList']->total());
+        $this->assertFalse($dataSiswa->getData()['siswaList']->getCollection()->contains('id', $deceasedStudentId));
     }
 
     public function test_report_and_quality_tabs_render_only_the_active_view(): void

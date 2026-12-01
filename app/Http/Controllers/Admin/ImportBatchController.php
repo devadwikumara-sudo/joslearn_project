@@ -1850,6 +1850,7 @@ class ImportBatchController extends Controller
             'aktif' => 'Aktif',
             'pindah keluar' => 'Pindah keluar',
             'keluar' => 'Keluar',
+            'meninggal dunia' => 'Meninggal dunia',
         ][$status] ?? 'Aktif';
     }
 

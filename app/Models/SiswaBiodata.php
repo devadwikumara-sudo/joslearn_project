@@ -113,10 +113,10 @@ class SiswaBiodata extends Model
                 $alumniQuery->graduated()
                     ->orWhere(function (Builder $exitQuery) use ($graduatedStudents): void {
                         $exitQuery->where(function (Builder $statusQuery): void {
-                            $statusQuery->whereIn('alasan_keluar', ['Pindah', 'Keluar', 'Pindah keluar'])
+                            $statusQuery->whereIn('alasan_keluar', ['Pindah', 'Keluar', 'Pindah keluar', 'Meninggal dunia'])
                                 ->orWhereNotNull('tanggal_keluar')
                                 ->orWhereHas('riwayatKelas', function (Builder $historyQuery): void {
-                                    $historyQuery->whereIn('status', ['Pindah keluar', 'Keluar']);
+                                    $historyQuery->whereIn('status', ['Pindah keluar', 'Keluar', 'Meninggal dunia']);
                                 });
                         })->whereNotIn('siswa_biodata.id', $graduatedStudents);
                     });

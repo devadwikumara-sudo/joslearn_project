@@ -2,7 +2,7 @@
     <div class="bar" style="margin-bottom:14px">
         <div>
             <h3 style="margin:0;font-size:16px;color:var(--admin-text)">Catat Mutasi Siswa</h3>
-            <p class="sub" style="margin:2px 0 0">Catat kepindahan siswa keluar sekolah atau pengunduran diri</p>
+            <p class="sub" style="margin:2px 0 0">Catat kepindahan, pengunduran diri, atau meninggal dunia</p>
         </div>
     </div>
 
@@ -29,9 +29,10 @@
                 <select id="mutasi-jenis" name="jenis" style="width:100%">
                     <option value="Pindah keluar" {{ old('jenis') === 'Pindah keluar' ? 'selected' : '' }}>Pindah Keluar (Ke Sekolah Lain)</option>
                     <option value="Keluar" {{ old('jenis') === 'Keluar' ? 'selected' : '' }}>Keluar (Berhenti / Mengundurkan Diri)</option>
+                    <option value="Meninggal dunia" {{ old('jenis') === 'Meninggal dunia' ? 'selected' : '' }}>Meninggal Dunia</option>
                 </select>
             </div>
-            <div>
+            <div id="mutasi-sekolah-tujuan-wrap">
                 <label for="mutasi-sekolah-tujuan" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Sekolah Tujuan</label>
                 <input id="mutasi-sekolah-tujuan" type="text" name="sekolah_tujuan" value="{{ old('sekolah_tujuan') }}" placeholder="mis. SMA Negeri 2 ..." maxlength="255" style="width:100%">
             </div>
@@ -48,3 +49,23 @@
         </div>
     </form>
 </div>
+
+@push('scripts')
+<script>
+(function () {
+    var jenis = document.getElementById('mutasi-jenis');
+    var tujuanWrap = document.getElementById('mutasi-sekolah-tujuan-wrap');
+    var tujuan = document.getElementById('mutasi-sekolah-tujuan');
+    if (!jenis || !tujuanWrap || !tujuan) return;
+
+    function updateTujuanField() {
+        var meninggal = jenis.value === 'Meninggal dunia';
+        tujuanWrap.hidden = meninggal;
+        tujuan.disabled = meninggal;
+    }
+
+    jenis.addEventListener('change', updateTujuanField);
+    updateTujuanField();
+})();
+</script>
+@endpush

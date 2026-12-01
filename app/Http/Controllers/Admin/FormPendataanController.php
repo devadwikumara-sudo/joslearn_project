@@ -435,7 +435,7 @@ class FormPendataanController extends Controller
             'catatan' => 'nullable|string|max:16000',
             'kelas' => ['required', 'string', Rule::exists('sekolah_kelas', 'nama')],
             'tahun_ajaran' => ['required', 'string', Rule::in($this->academicYearOptions())],
-            'status' => ['nullable', Rule::in(['Aktif', 'Pindah keluar', 'Keluar', 'Lulus'])],
+            'status' => ['nullable', Rule::in(['Aktif', 'Pindah keluar', 'Keluar', 'Lulus', 'Meninggal dunia'])],
             'foto_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'kk_ada' => 'nullable|boolean',
             'akta_ada' => 'nullable|boolean',
