@@ -323,7 +323,8 @@
             foreach ($itemSampul['riwayat'] as $riwayatSampul) {
                 $modelRiwayatSampul = $riwayatSampul['riwayatKelas'];
                 $riwayatTerakhirSampul = $modelRiwayatSampul;
-                if (($modelRiwayatSampul->status ?? null) === 'Aktif') {
+                if (($modelRiwayatSampul->status ?? null) === 'Aktif'
+                    && (bool) ($modelRiwayatSampul->tahunAjaran?->sedang_berjalan ?? false)) {
                     $riwayatAktifSampul = $modelRiwayatSampul;
                 }
                 $taSampul = (string) ($riwayatSampul['taNama'] ?? '');

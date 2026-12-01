@@ -218,7 +218,7 @@
                 @php
                     $isGraduated = $s->isGraduated();
                     $status = $s->status_alumni;
-                    $statusClass = $status === 'Lulus' ? 'ok' : (in_array($status, ['Pindah keluar', 'Keluar', 'Pindah']) ? 'w' : '');
+                    $statusClass = $status === 'Lulus' ? 'ok' : (in_array($status, ['Pindah keluar', 'Keluar', 'Pindah', 'Meninggal dunia']) ? 'w' : '');
                     $thnLulusDisplay = $s->tahun_lulus ?: ($s->tanggal_keluar ? substr($s->tanggal_keluar, 0, 4) : '-');
                     $panelUrl = route('admin.alumni', array_merge($panelQuery, ['siswa' => $s->id]));
                     $studentDetails = [
@@ -408,7 +408,7 @@
                         <button type="button" class="btn o" disabled>Batalkan kelulusan</button>
                         <p class="sub">Tidak dapat dibatalkan karena belum ada riwayat pada tahun ajaran aktif.</p>
                     @endif
-                @elseif(in_array($selectedAlumni->status_alumni, ['Pindah keluar', 'Keluar'], true))
+                @elseif(in_array($selectedAlumni->status_alumni, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true))
                     @if($canCancelTransfer)
                         <form class="alumni-side-form" method="POST" action="{{ route('admin.alumni.cancel-transfer', $selectedAlumni->id) }}" onsubmit="return confirm('Batalkan mutasi keluar dan kembalikan siswa ke Data Siswa aktif?')">
                             @csrf
@@ -421,7 +421,7 @@
                         </form>
                     @else
                         <button type="button" class="btn o" disabled>Batalkan {{ strtolower($selectedAlumni->status_alumni) }}</button>
-                        <p class="sub">Tidak dapat dibatalkan karena tidak ada riwayat pindah keluar pada tahun ajaran aktif.</p>
+                        <p class="sub">Tidak dapat dibatalkan karena tidak ada riwayat mutasi keluar pada tahun ajaran aktif.</p>
                     @endif
                 @endif
             @endif

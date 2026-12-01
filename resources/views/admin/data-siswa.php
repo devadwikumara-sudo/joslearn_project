@@ -396,8 +396,9 @@ function updateSelectedActions() {
 
 function openBulkMovePanel(studentIds = null) {
     if (studentIds) {
+        const selectedIds = studentIds.map(String);
         document.querySelectorAll('.check-item').forEach(function(checkbox) {
-            checkbox.checked = studentIds.includes(checkbox.value);
+            checkbox.checked = selectedIds.includes(checkbox.value);
         });
         updateSelectedActions();
     }

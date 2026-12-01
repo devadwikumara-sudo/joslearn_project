@@ -154,7 +154,7 @@
             <button type="button" class="btn x" onclick="toggleModalGuru(false)" style="padding:4px 8px;font-size:14px" aria-label="Tutup modal">✕</button>
         </div>
 
-        <form id="form-guru" action="{{ route('admin.data-guru.store') }}" method="POST">
+        <form id="form-guru" action="{{ route('admin.data-guru.store') }}" data-update-url-template="{{ route('admin.data-guru.update', ['id' => '__GURU_ID__']) }}" method="POST">
             @csrf
             <input type="hidden" name="_method" id="guru-method" value="POST">
 
@@ -193,6 +193,7 @@
                         <option value="S2">S2</option>
                         <option value="S3">S3</option>
                         <option value="D3">D3</option>
+                        <option value="D4">D4</option>
                     </select>
                 </div>
                 <div>
@@ -331,7 +332,8 @@ function syncGuruRoleFields() {
 function editGuruData(g) {
     toggleModalGuru(true);
     document.getElementById('modal-title').textContent = 'Edit Guru · ' + g.nama;
-    document.getElementById('form-guru').action = "/admin/data-guru/" + g.id;
+    var form = document.getElementById('form-guru');
+    form.action = form.dataset.updateUrlTemplate.replace('__GURU_ID__', encodeURIComponent(g.id));
     document.getElementById('guru-method').value = 'PUT';
 
     document.getElementById('g-nama').value = g.nama || '';

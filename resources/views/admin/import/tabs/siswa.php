@@ -23,7 +23,7 @@
                         <td>
                             @if($row->status === 'Lulus')
                                 <a href="{{ route('admin.alumni', ['aj' => 'Alumni (Lulus)', 'kelas' => $row->kelas]) }}" class="btn o" style="padding:3px 8px;font-size:12px">Lihat di Alumni</a>
-                            @elseif(in_array($row->status, ['Pindah keluar', 'Keluar'], true))
+                            @elseif(in_array($row->status, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true))
                                 <a href="{{ route('admin.alumni', ['aj' => 'Pindah / Keluar', 'kelas' => $row->kelas]) }}" class="btn o" style="padding:3px 8px;font-size:12px">Lihat di Alumni</a>
                             @else
                                 <a href="{{ route('admin.data-siswa', ['kelas' => $row->kelas]) }}" class="btn o" style="padding:3px 8px;font-size:12px">Lihat di Data Siswa</a>

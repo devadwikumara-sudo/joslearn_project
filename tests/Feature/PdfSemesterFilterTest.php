@@ -7,6 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class PdfSemesterFilterTest extends TestCase
@@ -51,6 +52,10 @@ class PdfSemesterFilterTest extends TestCase
             $table->string('nisn')->nullable();
             $table->string('nomor_induk')->nullable();
             $table->string('foto')->nullable();
+            $table->string('foto_masuk_2x3')->nullable();
+            $table->string('foto_masuk_3x4')->nullable();
+            $table->string('foto_keluar_2x3')->nullable();
+            $table->string('foto_keluar_3x4')->nullable();
             $table->string('tahun_lulus')->nullable();
             $table->string('alasan_keluar')->nullable();
             $table->date('tanggal_keluar')->nullable();
@@ -205,7 +210,7 @@ class PdfSemesterFilterTest extends TestCase
     public function test_admin_can_render_single_and_batch_student_pdfs(): void
     {
         Storage::fake('local');
-        Storage::disk('local')->put('siswa/foto/foto_siswa.jpg', 'foto-uji');
+        Storage::disk('local')->put('siswa/foto/foto_siswa.jpg', 'legacy-photo');
         DB::table('siswa_biodata')->where('id', 1)->update([
             'foto' => 'siswa/foto/foto_siswa.jpg',
         ]);
@@ -222,13 +227,14 @@ class PdfSemesterFilterTest extends TestCase
         $singleResponse->assertOk()
             ->assertSee('I. BUKU INDUK REGISTER PESERTA DIDIK')
             ->assertSee('Siswa Enam Semester')
-            ->assertSee(route('admin.data-siswa.foto', 1), false);
+            ->assertSee('data:image/jpeg;base64,', false);
 
         $batchResponse = $this->get(route('admin.pdf.batch', ['ids' => '1']));
 
         $batchResponse->assertOk()
             ->assertSee('I. BUKU INDUK REGISTER PESERTA DIDIK')
-            ->assertSee('Siswa Enam Semester');
+            ->assertSee('Siswa Enam Semester')
+            ->assertSee('data:image/jpeg;base64,', false);
     }
 
     public function test_batch_pdf_keeps_forty_student_registers_with_bounded_output_and_render_time(): void
@@ -284,7 +290,7 @@ class PdfSemesterFilterTest extends TestCase
             ->assertDontSee('>88</td>', false);
     }
 
-    public function test_pdf_renders_only_selected_slots_and_defaults_to_all_six_slots(): void
+    public function test_pdf_renders_selected_grade_slots_and_defaults_to_all_three_grades(): void
     {
         $selectedResponse = $this->withoutMiddleware()->get(route('admin.data-siswa.pdf', [
             'id' => 1,
@@ -294,22 +300,24 @@ class PdfSemesterFilterTest extends TestCase
             'ekskul' => 0,
             'naik' => 0,
             'slots_present' => 1,
-            'slots' => ['X-1', 'XII-2'],
+            'slots' => ['X', 'XII'],
         ]));
 
         $selectedResponse->assertOk()
-            ->assertSee('value="X-1" checked', false)
-            ->assertSee('value="XII-2" checked', false)
-            ->assertDontSee('value="XI-1" checked', false)
+            ->assertSee('value="X" checked', false)
+            ->assertSee('value="XII" checked', false)
+            ->assertDontSee('value="XI" checked', false)
             ->assertSee('>81</td>', false)
+            ->assertSee('>82</td>', false)
+            ->assertSee('>94</td>', false)
             ->assertSee('>96</td>', false)
             ->assertDontSee('>88</td>', false)
-            ->assertDontSee('>94</td>', false);
+            ->assertDontSee('>89</td>', false);
 
         $allSlotsResponse = $this->get(route('admin.data-siswa.pdf', 1));
         $allSlotsResponse->assertOk();
-        foreach (['X-1', 'X-2', 'XI-1', 'XI-2', 'XII-1', 'XII-2'] as $slot) {
-            $allSlotsResponse->assertSee('value="'.$slot.'" checked', false);
+        foreach (['X', 'XI', 'XII'] as $grade) {
+            $allSlotsResponse->assertSee('value="'.$grade.'" checked', false);
         }
     }
 
@@ -353,8 +361,12 @@ class PdfSemesterFilterTest extends TestCase
         $activeStudentId = $this->createActiveStudent();
         Storage::fake('local');
         Storage::disk('local')->put('siswa/foto/foto_siswa_aktif.jpg', 'foto-uji');
+        Storage::disk('local')->put('siswa/foto/foto_siswa_luar_cakupan.jpg', 'foto-uji');
         DB::table('siswa_biodata')->where('id', $activeStudentId)->update([
             'foto' => 'siswa/foto/foto_siswa_aktif.jpg',
+        ]);
+        DB::table('siswa_biodata')->where('id', 1)->update([
+            'foto' => 'siswa/foto/foto_siswa_luar_cakupan.jpg',
         ]);
 
         $guruId = DB::table('guru_biodata')->insertGetId([
@@ -374,18 +386,192 @@ class PdfSemesterFilterTest extends TestCase
             'guru_id' => $guruId,
         ]);
 
-        $this->actingAs($teacher)
+        $forbiddenSingleResponse = $this->actingAs($teacher)
             ->get(route('guru.data-siswa.pdf', ['id' => 1, 'tab' => 'wali']))
             ->assertForbidden();
+        $forbiddenSingleResponse->assertDontSee('data:image/jpeg;base64,', false);
 
-        $this->get(route('guru.data-siswa.pdf-batch', ['ids' => '1', 'tab' => 'wali']))
+        $forbiddenBatchResponse = $this->get(route('guru.data-siswa.pdf-batch', ['ids' => '1', 'tab' => 'wali']))
             ->assertForbidden();
+        $forbiddenBatchResponse->assertDontSee('data:image/jpeg;base64,', false);
 
         $this->get(route('guru.data-siswa.pdf', ['id' => $activeStudentId, 'tab' => 'wali']))
             ->assertOk()
-            ->assertSee(route('guru.data-siswa.foto', $activeStudentId), false);
+            ->assertSee('data:image/jpeg;base64,', false);
         $this->get(route('guru.data-siswa.pdf-batch', ['ids' => (string) $activeStudentId, 'tab' => 'wali']))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('data:image/jpeg;base64,', false);
+    }
+
+    public function test_pdf_orders_missing_grade_placeholders_before_the_existing_xii_history(): void
+    {
+        DB::table('siswa_riwayat_kelas')->where('kelas_id', '!=', 3)->delete();
+
+        $response = $this->renderCapaianPdf();
+
+        $response->assertOk()
+            ->assertSee('X : Tidak diajarkan pada semester tersebut');
+        $this->assertSame(['X', 'XI', 'XII-1'], $this->reportClasses((string) $response->getContent()));
+        $this->assertSame(2, substr_count((string) $response->getContent(), 'Belum ada data'));
+    }
+
+    public function test_pdf_orders_x_placeholder_and_xii_history_when_xi_is_missing(): void
+    {
+        DB::table('siswa_riwayat_kelas')->where('id', 2)->delete();
+
+        $response = $this->renderCapaianPdf();
+
+        $response->assertOk()
+            ->assertSee('X : Tidak diajarkan pada semester tersebut')
+            ->assertSee('Belum ada data');
+        $this->assertSame(['X-1', 'XI', 'XII-1'], $this->reportClasses((string) $response->getContent()));
+    }
+
+    public function test_pdf_orders_complete_grade_histories_by_grade_not_school_year(): void
+    {
+        DB::table('sekolah_tahun_ajaran')->where('id', 1)->update(['nama' => '2025/2026']);
+        DB::table('sekolah_tahun_ajaran')->where('id', 2)->update(['nama' => '2023/2024']);
+        DB::table('sekolah_tahun_ajaran')->where('id', 3)->update(['nama' => '2024/2025']);
+
+        $response = $this->renderCapaianPdf();
+
+        $response->assertOk();
+        $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $response->getContent()));
+    }
+
+    public function test_hide_empty_pdf_removes_placeholders_and_keeps_nonempty_history(): void
+    {
+        DB::table('siswa_riwayat_kelas')->whereIn('id', [1, 2])->delete();
+
+        $response = $this->renderCapaianPdf(['hide_empty' => 1]);
+
+        $response->assertOk()
+            ->assertDontSee('Belum ada data');
+        $this->assertSame(['XII-1'], $this->reportClasses((string) $response->getContent()));
+    }
+
+    public function test_specific_school_year_filter_does_not_add_grade_placeholders(): void
+    {
+        $response = $this->renderCapaianPdf(['ta' => '2024/2025']);
+
+        $response->assertOk()
+            ->assertDontSee('Belum ada data');
+        $this->assertSame(['XI-1'], $this->reportClasses((string) $response->getContent()));
+    }
+
+    public function test_pdf_embeds_the_photo_in_both_entry_slots_for_f4_and_a4(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('siswa/foto/foto_x.jpg', 'legacy-photo');
+        DB::table('siswa_biodata')->where('id', 1)->update(['foto' => 'siswa/foto/foto_x.jpg']);
+
+        foreach (['F4', 'A4'] as $paper) {
+            $response = $this->renderCapaianPdf([
+                'bio' => 1,
+                'nilai' => 0,
+                'paper' => $paper,
+            ]);
+            $content = (string) $response->assertOk()->getContent();
+
+            $this->assertSame(2, substr_count($content, 'alt="Foto masuk"'));
+            preg_match_all('/<img src="data:image\/jpeg;base64,[^"]+" alt="Foto masuk">/', $content, $matches);
+            $this->assertCount(2, $matches[0]);
+            $this->assertSame(2, substr_count($content, 'Foto Keluar'));
+            $this->assertStringContainsString($paper === 'F4' ? '215mm 330mm' : '210mm 297mm', $content);
+        }
+
+        $this->assertSame('siswa/foto/foto_x.jpg', DB::table('siswa_biodata')->where('id', 1)->value('foto'));
+    }
+
+    public function test_pdf_embeds_each_of_the_four_photo_slots(): void
+    {
+        Storage::fake('local');
+        $slots = [
+            'foto_masuk_2x3',
+            'foto_masuk_3x4',
+            'foto_keluar_2x3',
+            'foto_keluar_3x4',
+        ];
+        $photoPaths = [];
+        foreach ($slots as $index => $slot) {
+            $path = 'siswa/foto/'.$slot.'.png';
+            Storage::disk('local')->put($path, 'photo-slot-'.$index);
+            $photoPaths[$slot] = $path;
+        }
+        DB::table('siswa_biodata')->where('id', 1)->update($photoPaths);
+
+        $response = $this->renderCapaianPdf([
+            'bio' => 1,
+            'nilai' => 0,
+        ]);
+        $content = (string) $response->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($content, 'alt="Foto masuk"'));
+        $this->assertSame(2, substr_count($content, 'alt="Foto keluar"'));
+        preg_match_all('/<img src="(data:image\/png;base64,[^"]+)" alt="Foto (?:masuk|keluar)">/', $content, $matches);
+        $this->assertCount(4, $matches[1]);
+        $this->assertCount(4, array_unique($matches[1]));
+    }
+
+    public function test_missing_or_unapproved_photo_paths_keep_register_placeholders_and_return_ok(): void
+    {
+        Storage::fake('local');
+
+        foreach ([
+            null,
+            'siswa/foto/tidak-ada.jpg',
+            'siswa/foto/../rahasia.txt',
+            'siswa/foto/foto.php',
+            'siswa/foto/foto.txt',
+        ] as $photoPath) {
+            DB::table('siswa_biodata')->where('id', 1)->update(['foto' => $photoPath]);
+
+            $response = $this->renderCapaianPdf([
+                'bio' => 1,
+                'nilai' => 0,
+            ]);
+            $content = (string) $response->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('alt="Foto masuk"', $content);
+            $this->assertSame(2, substr_count($content, 'Foto Masuk'));
+        }
+    }
+
+    public function test_pdf_embeds_photos_from_the_legacy_public_upload_path(): void
+    {
+        $directory = public_path('uploads/foto');
+        $uploadsDirectory = public_path('uploads');
+        $directoryExisted = is_dir($directory);
+        $uploadsDirectoryExisted = is_dir($uploadsDirectory);
+        $photoPath = $directory.DIRECTORY_SEPARATOR.'foto_pdf_test.png';
+        $photoBytes = 'legacy-public-photo';
+
+        if (! $directoryExisted) {
+            mkdir($directory, 0777, true);
+        }
+        file_put_contents($photoPath, $photoBytes);
+        DB::table('siswa_biodata')->where('id', 1)->update(['foto' => 'uploads/foto/foto_pdf_test.png']);
+
+        try {
+            $response = $this->renderCapaianPdf([
+                'bio' => 1,
+                'nilai' => 0,
+            ]);
+            $content = (string) $response->assertOk()->getContent();
+
+            preg_match_all('/<img src="data:image\/png;base64,[^"]+" alt="Foto masuk">/', $content, $matches);
+            $this->assertCount(2, $matches[0]);
+        } finally {
+            if (is_file($photoPath)) {
+                unlink($photoPath);
+            }
+            if (! $directoryExisted && is_dir($directory) && count(scandir($directory)) === 2) {
+                rmdir($directory);
+            }
+            if (! $uploadsDirectoryExisted && is_dir($uploadsDirectory) && count(scandir($uploadsDirectory)) === 2) {
+                rmdir($uploadsDirectory);
+            }
+        }
     }
 
     public function test_missing_slots_print_empty_tables_unless_they_are_hidden(): void
@@ -435,6 +621,25 @@ class PdfSemesterFilterTest extends TestCase
         ]);
 
         return $studentId;
+    }
+
+    private function renderCapaianPdf(array $filters = []): TestResponse
+    {
+        return $this->withoutMiddleware()->get(route('admin.data-siswa.pdf', array_merge([
+            'id' => 1,
+            'bio' => 0,
+            'nilai' => 1,
+            'hadir' => 0,
+            'ekskul' => 0,
+            'naik' => 0,
+        ], $filters)));
+    }
+
+    private function reportClasses(string $content): array
+    {
+        preg_match_all('/<th colspan="\d+">Kelas ([^<]+)<\/th>/', $content, $matches);
+
+        return $matches[1];
     }
 
     public function test_pdf_uses_correct_school_identity_defaults_when_school_settings_are_empty(): void
@@ -521,8 +726,10 @@ class PdfSemesterFilterTest extends TestCase
 
     public function test_pdf_uses_each_grade_curriculum_and_saved_promotion_and_homeroom_data(): void
     {
+        DB::table('sekolah_kelas')->where('id', 1)->update(['nama' => 'X-4', 'tingkat' => 'X']);
+        DB::table('sekolah_kelas')->where('id', 2)->update(['nama' => 'XI-5', 'tingkat' => 'XI']);
         DB::table('sekolah_kelas')->insert([
-            ['id' => 4, 'nama' => 'XI-2', 'tingkat' => 'XI'],
+            ['id' => 4, 'nama' => 'XI-6', 'tingkat' => 'XI'],
         ]);
         DB::table('siswa_riwayat_kelas')->where('id', 1)->update([
             'keputusan_kenaikan' => 'NAIK',
@@ -598,7 +805,7 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('Semester 5')
             ->assertSee('Semester 6')
             ->assertSeeInOrder([
-                'Kelas X-1',
+                'Kelas X-4',
                 'Wajib X',
                 'Matematika',
                 '81',
@@ -608,7 +815,7 @@ class PdfSemesterFilterTest extends TestCase
                 '72',
                 '81,00',
                 '77,00',
-                'Kelas XI-1',
+                'Kelas XI-5',
                 'Wajib XI',
                 '88',
                 '89',
@@ -623,8 +830,8 @@ class PdfSemesterFilterTest extends TestCase
                 '94',
                 '98',
             ])
-            ->assertSee('Kelas X-1 Ke Kelas XI-2')
-            ->assertSee('Kelas XI-1 Ke Kelas XII-1')
+            ->assertSee('X-4 ke XI-5')
+            ->assertSee('XI-5 ke XII-1')
             ->assertSee('Wali X Tersimpan')
             ->assertSee('Wali XI Pengganti')
             ->assertSee('Wali XII Tersimpan')
@@ -633,6 +840,20 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('NIP-XI-PENGGANTI')
             ->assertSee('<b>TIDAK NAIK</b>', false)
             ->assertSee('<b>TIDAK LULUS</b>', false);
+
+        $filteredResponse = $this->withoutMiddleware()->get(route('admin.data-siswa.pdf', [
+            'id' => 1,
+            'bio' => 0,
+            'nilai' => 0,
+            'hadir' => 0,
+            'ekskul' => 0,
+            'naik' => 1,
+            'kelas_filter' => 'X-4',
+        ]));
+
+        $filteredResponse->assertOk()
+            ->assertSee('X-4 ke XI-5')
+            ->assertDontSee('X-4 ke XI-6');
     }
 
     public function test_pdf_without_class_history_renders_and_supports_both_paper_sizes(): void

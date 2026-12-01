@@ -64,10 +64,12 @@ class GraduatedStudentsTest extends TestCase
             ['id' => 3, 'tahun_lulus' => null, 'alasan_keluar' => null, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['id' => 4, 'tahun_lulus' => null, 'alasan_keluar' => 'Belum Lulus', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['id' => 5, 'tahun_lulus' => null, 'alasan_keluar' => 'Pindah keluar', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 6, 'tahun_lulus' => null, 'alasan_keluar' => 'Meninggal dunia', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
         ]);
         DB::table('siswa_riwayat_kelas')->insert([
             ['siswa_id' => 3, 'status' => 'Lulus', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['siswa_id' => 4, 'status' => 'Aktif', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['siswa_id' => 6, 'status' => 'Meninggal dunia', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         $this->assertSame(
@@ -85,6 +87,7 @@ class GraduatedStudentsTest extends TestCase
             ['id' => 6, 'tahun_lulus' => null, 'alasan_keluar' => 'Belum Lulus', 'tanggal_keluar' => null, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['id' => 7, 'tahun_lulus' => null, 'alasan_keluar' => null, 'tanggal_keluar' => '2026-10-01', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['id' => 8, 'tahun_lulus' => null, 'alasan_keluar' => null, 'tanggal_keluar' => null, 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 9, 'tahun_lulus' => null, 'alasan_keluar' => 'Meninggal dunia', 'tanggal_keluar' => '2026-10-01', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
         ]);
         DB::table('siswa_riwayat_kelas')->insert([
             ['siswa_id' => 4, 'tahun_ajaran_id' => 1, 'status' => 'Aktif', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
@@ -92,6 +95,7 @@ class GraduatedStudentsTest extends TestCase
             ['siswa_id' => 6, 'tahun_ajaran_id' => 1, 'status' => 'Aktif', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['siswa_id' => 7, 'tahun_ajaran_id' => 1, 'status' => 'Aktif', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['siswa_id' => 8, 'tahun_ajaran_id' => null, 'status' => 'Aktif', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['siswa_id' => 9, 'tahun_ajaran_id' => 1, 'status' => 'Meninggal dunia', 'deleted_at' => null, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         $this->assertSame([4, 6], SiswaBiodata::aktif()->orderBy('id')->pluck('id')->all());

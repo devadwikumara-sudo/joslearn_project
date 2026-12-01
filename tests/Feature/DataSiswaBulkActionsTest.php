@@ -8,8 +8,10 @@ use App\Http\Controllers\Admin\LaporanController;
 use App\Models\Auth\Pengguna;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -366,7 +368,10 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertSee('id="student-form-panel"', false)
             ->assertSee('onclick="return closeStudentForm(event)"', false)
             ->assertSee('Tambah Siswa')
-            ->assertSee('name="foto_file"', false)
+            ->assertSee('name="foto_masuk_2x3_file"', false)
+            ->assertSee('name="foto_masuk_3x4_file"', false)
+            ->assertSee('name="foto_keluar_2x3_file"', false)
+            ->assertSee('name="foto_keluar_3x4_file"', false)
             ->assertSee('name="berkas[kk]"', false)
             ->assertSee('Data Ayah Kandung')
             ->assertSee('Lampiran Berkas');
@@ -418,6 +423,21 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertSee('id="student-form-panel"', false)
             ->assertSee('value="Nama Tetap Tersimpan"', false)
             ->assertSee('role="alert"', false);
+    }
+
+    public function test_photo_size_validation_message_is_in_indonesian(): void
+    {
+        $validator = Validator::make([
+            'foto_masuk_2x3_file' => UploadedFile::fake()->create('foto.jpg', 2049),
+        ], [
+            'foto_masuk_2x3_file' => ['file', 'max:2048'],
+        ]);
+
+        $this->assertFalse($validator->passes());
+        $this->assertSame(
+            'Ukuran foto masuk 2x3 tidak boleh melebihi 2048 kilobyte.',
+            $validator->errors()->first()
+        );
     }
 
     public function test_bulk_delete_requires_explicit_confirmation(): void
@@ -517,9 +537,15 @@ class DataSiswaBulkActionsTest extends TestCase
         $graduatedStudentId = $this->createStudent('Siswa Lulus', 2, 1);
         $transferredStudentId = $this->createStudent('Siswa Pindah', 2, 2);
         $exitedStudentId = $this->createStudent('Siswa Keluar', 2, 1);
+        $deceasedStudentId = $this->createStudent('Siswa Meninggal', 2, 1);
         DB::table('siswa_biodata')->where('id', $graduatedStudentId)->update(['tahun_lulus' => '2026']);
         DB::table('siswa_riwayat_kelas')->where('siswa_id', $transferredStudentId)->update(['status' => 'Pindah keluar']);
         DB::table('siswa_biodata')->where('id', $exitedStudentId)->update(['tanggal_keluar' => '2026-10-01']);
+        DB::table('siswa_biodata')->where('id', $deceasedStudentId)->update([
+            'alasan_keluar' => 'Meninggal dunia',
+            'tanggal_keluar' => '2026-10-01',
+        ]);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', $deceasedStudentId)->update(['status' => 'Meninggal dunia']);
 
         $dashboard = app(DashboardAdminController::class)->index();
         $report = app(LaporanController::class)->index(Request::create('/admin/laporan', 'GET', [
@@ -528,9 +554,11 @@ class DataSiswaBulkActionsTest extends TestCase
         $dataSiswa = app(DataSiswaController::class)->index(Request::create('/admin/data-siswa'));
 
         $this->assertSame(2, $dashboard->getData()['totalSiswaAktif']);
+        $this->assertSame(2, $dashboard->getData()['totalMutasi']);
         $this->assertSame(2, array_sum(array_column($dashboard->getData()['komposisiKelas'], 'total')));
         $this->assertSame(2, $report->getData()['totalSiswa']);
         $this->assertSame(2, $dataSiswa->getData()['siswaList']->total());
+        $this->assertFalse($dataSiswa->getData()['siswaList']->getCollection()->contains('id', $deceasedStudentId));
     }
 
     public function test_report_and_quality_tabs_render_only_the_active_view(): void
