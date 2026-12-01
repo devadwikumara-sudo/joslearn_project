@@ -52,6 +52,11 @@
     .alumni-stats{margin-bottom:12px}
     .alumni-row{cursor:pointer}
     .alumni-row:hover{background:#f3f7fc}
+    #alumni-table-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+    #alumni-table-scroll::-webkit-scrollbar{display:none}
+    .alumni-horizontal-scrollbar{position:fixed;z-index:900;bottom:10px;display:none;height:18px;overflow-x:auto;overflow-y:hidden;border:1px solid #cbd5e1;border-radius:999px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.18);scrollbar-color:#64748b #e2e8f0;scrollbar-width:thin}
+    .alumni-horizontal-scrollbar:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+    .alumni-horizontal-scrollbar>div{height:1px}
     .alumni-side-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(9,24,43,.42)}
     .alumni-side-panel{position:fixed;top:50%;left:50%;right:auto;z-index:1101;display:flex;flex-direction:column;width:min(760px,calc(100vw - 32px));height:min(88dvh,900px);max-height:calc(100dvh - 32px);transform:translate(-50%,-50%);border:1px solid #dce5ef;border-radius:20px;background:#f5f8fc;box-shadow:0 24px 80px #06172f55;animation:alumniSidePanelIn .3s cubic-bezier(.16,1,.3,1)!important}
     @keyframes alumniSidePanelIn{from{opacity:0;transform:translate(-50%,-50%) scale(.95) translateY(10px)}to{opacity:1;transform:translate(-50%,-50%) scale(1) translateY(0)}}
@@ -183,7 +188,7 @@
 </div>
 
 <div class="card wide">
-    <div class="tw">
+    <div class="tw" id="alumni-table-scroll">
         <table>
             <thead>
                 <tr>
@@ -291,6 +296,9 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+    <div id="alumni-horizontal-scrollbar" class="alumni-horizontal-scrollbar" tabindex="0" role="region" aria-label="Geser tabel Alumni secara horizontal" aria-controls="alumni-table-scroll">
+        <div aria-hidden="true"></div>
     </div>
 
     @if($alumni->hasPages())
@@ -819,6 +827,50 @@ alumniSelectAll.addEventListener('change', () => {
 alumniSelectRows.forEach((checkbox) => {
     checkbox.addEventListener('change', updateAlumniDeleteSelection);
 });
+
+const alumniTableScroll = document.getElementById('alumni-table-scroll');
+const alumniTable = alumniTableScroll?.querySelector('table');
+const alumniHorizontalScrollbar = document.getElementById('alumni-horizontal-scrollbar');
+const alumniHorizontalScrollbarSpacer = alumniHorizontalScrollbar?.firstElementChild;
+
+if (alumniTableScroll && alumniTable && alumniHorizontalScrollbar && alumniHorizontalScrollbarSpacer) {
+    document.body.append(alumniHorizontalScrollbar);
+
+    const updateAlumniHorizontalScrollbar = () => {
+        const bounds = alumniTableScroll.getBoundingClientRect();
+        const left = Math.max(bounds.left, 0);
+        const right = Math.min(bounds.right, window.innerWidth);
+        const hasHorizontalOverflow = alumniTable.scrollWidth > alumniTableScroll.clientWidth + 1;
+        const isTableVisible = bounds.bottom > 0 && bounds.top < window.innerHeight && right > left;
+
+        if (!hasHorizontalOverflow || !isTableVisible) {
+            alumniHorizontalScrollbar.style.display = 'none';
+            return;
+        }
+
+        alumniHorizontalScrollbar.style.left = `${left}px`;
+        alumniHorizontalScrollbar.style.width = `${right - left}px`;
+        alumniHorizontalScrollbarSpacer.style.width = `${alumniTable.scrollWidth}px`;
+        alumniHorizontalScrollbar.style.display = 'block';
+        alumniHorizontalScrollbar.scrollLeft = alumniTableScroll.scrollLeft;
+    };
+
+    alumniHorizontalScrollbar.addEventListener('scroll', () => {
+        if (alumniTableScroll.scrollLeft !== alumniHorizontalScrollbar.scrollLeft) {
+            alumniTableScroll.scrollLeft = alumniHorizontalScrollbar.scrollLeft;
+        }
+    });
+
+    alumniTableScroll.addEventListener('scroll', () => {
+        if (alumniHorizontalScrollbar.scrollLeft !== alumniTableScroll.scrollLeft) {
+            alumniHorizontalScrollbar.scrollLeft = alumniTableScroll.scrollLeft;
+        }
+    });
+
+    window.addEventListener('scroll', updateAlumniHorizontalScrollbar, { passive: true });
+    window.addEventListener('resize', updateAlumniHorizontalScrollbar);
+    updateAlumniHorizontalScrollbar();
+}
 
 document.getElementById('alumni-edit-tracking-history').addEventListener('click', (event) => {
     const button = event.target.closest('[data-tracking-delete-url]');
