@@ -238,7 +238,7 @@ class KenaikanKelasController extends Controller
                 ->where(function (Builder $query) use ($filterRiwayatKelas): void {
                     $query->whereHas('riwayatKelas', function (Builder $historyQuery) use ($filterRiwayatKelas): void {
                         $filterRiwayatKelas($historyQuery);
-                        $historyQuery->whereIn('status', ['Pindah keluar', 'Keluar']);
+                        $historyQuery->whereIn('status', ['Pindah keluar', 'Keluar', 'Meninggal dunia']);
                     })->orWhere(function (Builder $incomingQuery) use ($filterRiwayatKelas): void {
                         $incomingQuery->where('jenis_registrasi', 'Pindahan')
                             ->whereHas('riwayatKelas', function (Builder $historyQuery) use ($filterRiwayatKelas): void {

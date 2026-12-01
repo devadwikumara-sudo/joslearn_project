@@ -3621,6 +3621,51 @@ class ImportStudentMatchingTest extends TestCase
         ]);
     }
 
+    public function test_cancelling_death_mutation_restores_student_to_active_data(): void
+    {
+        DB::table('siswa_biodata')->where('id', 2)->update([
+            'alasan_keluar' => 'Meninggal dunia',
+            'tanggal_keluar' => '2025-10-01',
+            'kelas_keluar' => 'X-1',
+            'sekolah_tujuan' => '-',
+        ]);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', 2)->update(['status' => 'Meninggal dunia']);
+        $alumniUrl = route('admin.alumni', [
+            'aj' => 'Pindah / Keluar',
+            'siswa' => 2,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get($alumniUrl)
+            ->assertOk()
+            ->assertSee('Batalkan meninggal dunia');
+
+        $this->from($alumniUrl)
+            ->actingAs($this->admin)
+            ->post(route('admin.alumni.cancel-transfer', 2), [
+                'aj' => 'Pindah / Keluar',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('siswa_biodata', [
+            'id' => 2,
+            'alasan_keluar' => null,
+            'tanggal_keluar' => null,
+            'kelas_keluar' => null,
+            'sekolah_tujuan' => null,
+        ]);
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => 2,
+            'tahun_ajaran_id' => 1,
+            'status' => 'Aktif',
+        ]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => $this->admin->id,
+            'aksi' => 'batalkan_mutasi_siswa',
+            'objek_id' => 2,
+        ]);
+    }
+
     public function test_transfer_cancellation_is_unavailable_without_an_active_year_transfer_history(): void
     {
         DB::table('siswa_biodata')->where('id', 2)->update([
@@ -3636,7 +3681,7 @@ class ImportStudentMatchingTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('disabled>Batalkan pindah keluar', false)
-            ->assertSee('Tidak dapat dibatalkan karena tidak ada riwayat pindah keluar pada tahun ajaran aktif.');
+            ->assertSee('Tidak dapat dibatalkan karena tidak ada riwayat mutasi keluar pada tahun ajaran aktif.');
     }
 
     public function test_transfer_cancellation_rejects_students_without_an_active_year_transfer_history(): void

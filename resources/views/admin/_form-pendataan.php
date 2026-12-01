@@ -773,7 +773,7 @@
                         <div class="sf-group">
                             <label class="sf-label">Status Keaktifan Siswa</label>
                             <select name="status" class="sf-select">
-                                @foreach(['Aktif', 'Pindah keluar', 'Keluar', 'Lulus'] as $st)
+                                @foreach(['Aktif', 'Pindah keluar', 'Keluar', 'Lulus', 'Meninggal dunia'] as $st)
                                     <option value="{{ $st }}" {{ old('status', $riwayatTerpilih?->status ?? 'Aktif') == $st ? 'selected' : '' }}>● {{ $st }}</option>
                                 @endforeach
                             </select>

@@ -18,9 +18,9 @@ class MutasiSiswaController extends Controller
     {
         $validated = $request->validate([
             'siswa_id' => 'required|integer|exists:siswa_biodata,id',
-            'jenis' => 'required|in:Pindah keluar,Keluar',
+            'jenis' => 'required|in:Pindah keluar,Keluar,Meninggal dunia',
             'tanggal' => 'required|date',
-            'sekolah_tujuan' => 'nullable|string|max:255',
+            'sekolah_tujuan' => 'exclude_if:jenis,Meninggal dunia|nullable|string|max:255',
             'tahun_ajaran' => 'nullable|integer|exists:sekolah_tahun_ajaran,id',
             'kelas' => 'nullable|string|max:100|exists:sekolah_kelas,nama',
         ]);
@@ -64,7 +64,9 @@ class MutasiSiswaController extends Controller
             $siswa->update([
                 'tanggal_keluar' => $validated['tanggal'],
                 'alasan_keluar' => $validated['jenis'],
-                'sekolah_tujuan' => $validated['sekolah_tujuan'] ?? '-',
+                'sekolah_tujuan' => $validated['jenis'] === 'Meninggal dunia'
+                    ? '-'
+                    : ($validated['sekolah_tujuan'] ?? '-'),
                 'kelas_keluar' => $kelasLama,
             ]);
 

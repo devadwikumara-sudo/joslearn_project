@@ -103,7 +103,7 @@ class AlumniController extends Controller
             $siswa->setAttribute('kelas_masuk_display', $this->acceptedClassDisplay($siswa));
             $studentStatus = $isGraduated
                 ? 'Lulus'
-                : ($siswa->alasan_keluar ?: (in_array($latestHistory?->status, ['Pindah keluar', 'Keluar'], true) ? $latestHistory->status : 'Keluar'));
+                : ($siswa->alasan_keluar ?: (in_array($latestHistory?->status, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true) ? $latestHistory->status : 'Keluar'));
 
             $siswa->setAttribute('status_alumni', $studentStatus);
             $siswa->setAttribute('status_kontrol_induk', $this->controlIndukCompleteness($siswa, $isGraduated));
@@ -160,7 +160,7 @@ class AlumniController extends Controller
             && ! ($selectedAlumni?->isGraduated() ?? true)
             && $selectedAlumni->riwayatKelas->contains(
                 static fn ($history): bool => (int) $history->tahun_ajaran_id === (int) $activeAcademicYearId
-                    && in_array($history->status, ['Pindah keluar', 'Keluar'], true)
+                    && in_array($history->status, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true)
             );
 
         return view('admin.alumni', [
@@ -257,7 +257,7 @@ class AlumniController extends Controller
         $payload['id'] = $siswa->id;
         $payload['status_alumni'] = $isGraduated
             ? 'Lulus'
-            : ($siswa->alasan_keluar ?: (in_array($latestHistory?->status, ['Pindah keluar', 'Keluar'], true) ? $latestHistory->status : 'Keluar'));
+            : ($siswa->alasan_keluar ?: (in_array($latestHistory?->status, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true) ? $latestHistory->status : 'Keluar'));
         $payload['status_kontrol_induk'] = $this->controlIndukCompleteness($siswa, $isGraduated).'%';
         $payload['status_pelacakan'] = $latestTracking
             ? trim($latestTracking->jenis.' · '.$latestTracking->nama_tempat.' ('.$latestTracking->tahun.')')
@@ -462,7 +462,7 @@ class AlumniController extends Controller
         $riwayatPindah = $tahunAjaranAktif
             ? $siswa->riwayatKelas()
                 ->where('tahun_ajaran_id', $tahunAjaranAktif->id)
-                ->whereIn('status', ['Pindah keluar', 'Keluar'])
+                ->whereIn('status', ['Pindah keluar', 'Keluar', 'Meninggal dunia'])
                 ->whereNull('deleted_at')
                 ->latest('id')
                 ->first()
@@ -470,7 +470,7 @@ class AlumniController extends Controller
 
         if (! $riwayatPindah) {
             return back()->withErrors([
-                'mutasi' => 'Pindah keluar tidak dapat dibatalkan karena siswa belum memiliki riwayat pindah keluar pada tahun ajaran aktif.',
+                'mutasi' => 'Mutasi tidak dapat dibatalkan karena siswa belum memiliki riwayat mutasi keluar pada tahun ajaran aktif.',
             ]);
         }
         $mutasiLabel = $riwayatPindah->status;
@@ -529,10 +529,16 @@ class AlumniController extends Controller
         ];
         $exportRows = $rows->values()->map(function (SiswaBiodata $siswa, int $index): array {
             $latestTracking = $siswa->pelacakan->last();
+            $latestHistory = $siswa->riwayatKelas->sortByDesc('id')->first();
             $isGraduated = $siswa->isGraduated();
             $trackingStatus = $latestTracking
                 ? trim($latestTracking->jenis.' · '.$latestTracking->nama_tempat.' ('.$latestTracking->tahun.')')
                 : 'Belum dilacak';
+            $studentStatus = $isGraduated
+                ? 'Lulus'
+                : ($siswa->alasan_keluar ?: (in_array($latestHistory?->status, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true)
+                    ? $latestHistory->status
+                    : 'Pindah/Keluar'));
 
             return [
                 $index + 1,
@@ -554,7 +560,7 @@ class AlumniController extends Controller
                 $siswa->nomor_transkrip ?: '-',
                 $siswa->kegiatan_setelah_lulus ?: '-',
                 $siswa->tahun_lulus ?: ($siswa->tanggal_keluar ? substr($siswa->tanggal_keluar, 0, 4) : '-'),
-                $isGraduated ? 'Lulus' : ($siswa->alasan_keluar ?: 'Pindah/Keluar'),
+                $studentStatus,
                 $this->controlIndukCompleteness($siswa, $isGraduated).'%',
                 $trackingStatus,
             ];

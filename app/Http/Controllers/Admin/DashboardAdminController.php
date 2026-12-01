@@ -55,8 +55,8 @@ class DashboardAdminController extends Controller
             return $jk === 'P' || str_starts_with($jk, 'PEREMPUAN');
         })->count();
 
-        // 5. Mutasi (Pindah / Keluar) pada TA ini
-        $totalMutasi = (clone $riwayatQuery)->whereIn('status', ['Pindah keluar', 'Keluar', 'Pindah'])->count();
+        // 5. Mutasi (Pindah / Keluar / Meninggal) pada TA ini
+        $totalMutasi = (clone $riwayatQuery)->whereIn('status', ['Pindah keluar', 'Keluar', 'Pindah', 'Meninggal dunia'])->count();
 
         // 6. Kelengkapan Data Siswa Aktif
         $requiredCols = [

@@ -1057,6 +1057,17 @@ class TeacherClassPromotionTest extends TestCase
             'kelas_id' => $sourceClass,
             'status' => 'Pindah keluar',
         ]);
+        $deceasedStudent = DB::table('siswa_biodata')->insertGetId([
+            'nama_lengkap' => 'Siswa Meninggal',
+            'alasan_keluar' => 'Meninggal dunia',
+            'tanggal_keluar' => '2026-03-01',
+        ]);
+        DB::table('siswa_riwayat_kelas')->insert([
+            'siswa_id' => $deceasedStudent,
+            'tahun_ajaran_id' => $year,
+            'kelas_id' => $sourceClass,
+            'status' => 'Meninggal dunia',
+        ]);
         $otherClassExit = DB::table('siswa_biodata')->insertGetId([
             'nama_lengkap' => 'Siswa Pindah Kelas Lain',
         ]);
@@ -1077,8 +1088,15 @@ class TeacherClassPromotionTest extends TestCase
             ->get($mutasiUrl)
             ->assertOk()
             ->assertViewHas('siswaAktif', fn ($students): bool => $students->modelKeys() === [$activeStudent])
-            ->assertViewHas('riwayatMutasi', fn ($students): bool => $students->modelKeys() === [$exitStudent])
+            ->assertViewHas('riwayatMutasi', function ($students) use ($deceasedStudent, $exitStudent): bool {
+                $studentIds = $students->modelKeys();
+
+                return count($studentIds) === 2
+                    && in_array($deceasedStudent, $studentIds, true)
+                    && in_array($exitStudent, $studentIds, true);
+            })
             ->assertSee('name="siswa_id"', false)
+            ->assertSee('value="Meninggal dunia"', false)
             ->assertDontSee('name="keputusan[', false);
 
         $this->get(route('admin.kenaikan-mutasi', [
@@ -1101,7 +1119,7 @@ class TeacherClassPromotionTest extends TestCase
 
                 return $studentIds === [$activeStudent, $otherClassStudent];
             })
-            ->assertViewHas('riwayatMutasi', fn ($students): bool => $students->count() === 2);
+            ->assertViewHas('riwayatMutasi', fn ($students): bool => $students->count() === 3);
     }
 
     public function test_mutation_records_an_exit_for_a_student_active_in_the_selected_class_and_year(): void
@@ -1183,6 +1201,169 @@ class TeacherClassPromotionTest extends TestCase
             'aksi' => 'mutasi_siswa',
             'objek_id' => $graduate,
         ]);
+    }
+
+    public function test_mutation_records_a_death_and_ignores_the_school_destination(): void
+    {
+        [$year, , , , , $student] = $this->seedPromotionData();
+        $admin = $this->createUser('admin', 'admin-death-mutation', null);
+
+        $this->actingAs($admin)
+            ->post(route('admin.mutasi-siswa.store'), [
+                'siswa_id' => $student,
+                'jenis' => 'Meninggal dunia',
+                'tanggal' => '2026-03-01',
+                'sekolah_tujuan' => str_repeat('x', 300),
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ])
+            ->assertRedirect(route('admin.kenaikan-mutasi', [
+                'tab' => 'mutasi',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ]))
+            ->assertSessionHas('success', 'Mutasi Siswa Uji (Meninggal dunia) berhasil dicatat.');
+
+        $this->assertDatabaseHas('siswa_biodata', [
+            'id' => $student,
+            'tanggal_keluar' => '2026-03-01',
+            'alasan_keluar' => 'Meninggal dunia',
+            'sekolah_tujuan' => '-',
+            'kelas_keluar' => 'X-1',
+        ]);
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $student,
+            'tahun_ajaran_id' => $year,
+            'status' => 'Meninggal dunia',
+        ]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => $admin->id,
+            'aksi' => 'mutasi_siswa',
+            'objek_id' => $student,
+        ]);
+        $this->assertStringContainsString(
+            'Meninggal dunia',
+            (string) DB::table('catatan_aktivitas')->where('objek_id', $student)->value('keterangan')
+        );
+    }
+
+    public function test_mutation_records_an_exit_without_changing_existing_behavior(): void
+    {
+        [$year, , , , , $student] = $this->seedPromotionData();
+        $admin = $this->createUser('admin', 'admin-exit-mutation', null);
+
+        $this->actingAs($admin)
+            ->post(route('admin.mutasi-siswa.store'), [
+                'siswa_id' => $student,
+                'jenis' => 'Keluar',
+                'tanggal' => '2026-03-01',
+                'sekolah_tujuan' => 'Sekolah Tujuan',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('siswa_biodata', [
+            'id' => $student,
+            'tanggal_keluar' => '2026-03-01',
+            'alasan_keluar' => 'Keluar',
+            'sekolah_tujuan' => 'Sekolah Tujuan',
+        ]);
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $student,
+            'tahun_ajaran_id' => $year,
+            'status' => 'Keluar',
+        ]);
+    }
+
+    public function test_mutation_rejects_an_unsupported_status(): void
+    {
+        [$year, , , , , $student] = $this->seedPromotionData();
+        $admin = $this->createUser('admin', 'admin-invalid-mutation', null);
+
+        $this->from(route('admin.kenaikan-mutasi', ['tab' => 'mutasi']))
+            ->actingAs($admin)
+            ->post(route('admin.mutasi-siswa.store'), [
+                'siswa_id' => $student,
+                'jenis' => 'Status tidak valid',
+                'tanggal' => '2026-03-01',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('jenis');
+
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $student,
+            'tahun_ajaran_id' => $year,
+            'status' => 'Aktif',
+        ]);
+        $this->assertDatabaseMissing('catatan_aktivitas', [
+            'aksi' => 'mutasi_siswa',
+            'objek_id' => $student,
+        ]);
+    }
+
+    public function test_teacher_homeroom_and_subject_teachers_cannot_post_student_mutations(): void
+    {
+        [$year, , $sourceClass, , $homeroomTeacher] = $this->seedPromotionData();
+        $subjectTeacher = $this->createTeacher('Guru Mapel', '9876543210');
+        $subjectId = DB::table('sekolah_mapel')->insertGetId([
+            'kode' => 'mtk',
+            'nama' => 'Matematika',
+        ]);
+        DB::table('guru_mengajar')->insert([
+            'tahun_ajaran_id' => $year,
+            'guru_id' => $subjectTeacher,
+            'kelas_id' => $sourceClass,
+            'mapel_id' => $subjectId,
+        ]);
+        $homeroomUser = $this->createUser('guru', 'guru-wali-mutation', $homeroomTeacher);
+        $subjectUser = $this->createUser('guru', 'guru-mapel-mutation', $subjectTeacher);
+
+        $this->actingAs($homeroomUser)
+            ->post(route('admin.mutasi-siswa.store'))
+            ->assertForbidden();
+
+        $this->actingAs($subjectUser)
+            ->post(route('admin.mutasi-siswa.store'))
+            ->assertForbidden();
+    }
+
+    public function test_deceased_students_are_excluded_from_class_promotion(): void
+    {
+        [$year, , $sourceClass, , , $activeStudent] = $this->seedPromotionData();
+        $deceasedStudent = DB::table('siswa_biodata')->insertGetId([
+            'nama_lengkap' => 'Siswa Meninggal',
+            'alasan_keluar' => 'Meninggal dunia',
+            'tanggal_keluar' => '2026-03-01',
+        ]);
+        DB::table('siswa_riwayat_kelas')->insert([
+            'siswa_id' => $deceasedStudent,
+            'tahun_ajaran_id' => $year,
+            'kelas_id' => $sourceClass,
+            'status' => 'Meninggal dunia',
+        ]);
+        $admin = $this->createUser('admin', 'admin-promosi-meninggal', null);
+
+        $this->actingAs($admin)
+            ->get(route('admin.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ]))
+            ->assertOk()
+            ->assertViewHas('siswaList', fn ($students): bool => $students->modelKeys() === [$activeStudent]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.kenaikan-kelas.proses'), [
+                'ta_aktif' => '2025/2026',
+                'ta_berikutnya' => '2026/2027',
+                'kelas_asal' => 'X-1',
+                'keputusan' => [$deceasedStudent => 'Naik'],
+                'kelas_tujuan' => [$deceasedStudent => 'XI-1'],
+            ])
+            ->assertUnprocessable();
     }
 
     public function test_assigning_a_new_homeroom_teacher_updates_only_histories_in_that_year(): void
