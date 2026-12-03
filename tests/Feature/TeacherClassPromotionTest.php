@@ -430,6 +430,131 @@ class TeacherClassPromotionTest extends TestCase
         ]);
     }
 
+    public function test_admin_all_classes_promotion_shows_unprocessed_students_grouped_by_grade(): void
+    {
+        [$year, , $sourceClass, $destinationClass, , $sourceStudent] = $this->seedPromotionData();
+        $x2Class = DB::table('sekolah_kelas')->insertGetId(['nama' => 'X-2', 'tingkat' => 'X']);
+        $x2Student = $this->createStudentWithClass($year, $x2Class, 'Siswa X2', '0000000005');
+        $xiStudent = $this->createStudentWithClass($year, $destinationClass, 'Siswa XI', '0000000002');
+        $xiiClass = DB::table('sekolah_kelas')->insertGetId(['nama' => 'XII-1', 'tingkat' => 'XII']);
+        $xiiStudent = $this->createStudentWithClass($year, $xiiClass, 'Siswa XII', '0000000003');
+        $this->createStudentWithClass($year, $sourceClass, 'Siswa Sudah Diproses', '0000000004', 'NAIK');
+        $admin = $this->createUser('admin', 'admin-semua-kelas', null);
+
+        $this->actingAs($admin)
+            ->get(route('admin.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => '*',
+            ]))
+            ->assertOk()
+            ->assertSee('Tingkat X — naik ke XI', false)
+            ->assertSee('Tingkat XI — naik ke XII', false)
+            ->assertSee('Tingkat XII — kelulusan', false)
+            ->assertSee('Rombel X-1 · 1 siswa', false)
+            ->assertSee('Rombel X-2 · 1 siswa', false)
+            ->assertDontSee('Silakan pilih satu rombel')
+            ->assertDontSee('Siswa Sudah Diproses')
+            ->assertViewHas('siswaPerKelas', fn ($groups): bool => $groups->keys()->all() === ['X-1', 'X-2', 'XI-1', 'XII-1']
+                && $groups->get('X-1')->modelKeys() === [$sourceStudent]
+                && $groups->get('X-2')->modelKeys() === [$x2Student]
+                && $groups->get('XI-1')->modelKeys() === [$xiStudent]
+                && $groups->get('XII-1')->modelKeys() === [$xiiStudent]);
+    }
+
+    public function test_admin_single_class_promotion_only_shows_students_from_selected_class(): void
+    {
+        [$year, , , $destinationClass, , $sourceStudent] = $this->seedPromotionData();
+        $this->createStudentWithClass($year, $destinationClass, 'Siswa XI', '0000000002');
+        $admin = $this->createUser('admin', 'admin-satu-kelas', null);
+
+        $this->actingAs($admin)
+            ->get(route('admin.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ]))
+            ->assertOk()
+            ->assertSee('Siswa Uji')
+            ->assertDontSee('Siswa XI')
+            ->assertViewHas('siswaList', fn ($students): bool => $students->modelKeys() === [$sourceStudent]);
+    }
+
+    public function test_teacher_cannot_access_or_see_all_classes_promotion_mode(): void
+    {
+        [$year, , , , $teacher] = $this->seedPromotionData();
+        $teacherUser = $this->createUser('guru', 'guru-tidak-semua-kelas', $teacher);
+
+        $this->actingAs($teacherUser)
+            ->get(route('guru.kenaikan-mutasi'))
+            ->assertOk()
+            ->assertDontSee('Semua kelas')
+            ->assertViewHas('kelasAsalList', ['X-1']);
+
+        $this->actingAs($teacherUser)
+            ->get(route('guru.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => '*',
+            ]))
+            ->assertForbidden();
+    }
+
+    public function test_admin_all_classes_form_submission_processes_only_its_source_class(): void
+    {
+        [$year, , $sourceClass, $destinationClass, , $sourceStudent] = $this->seedPromotionData();
+        $xiStudent = $this->createStudentWithClass($year, $destinationClass, 'Siswa XI', '0000000002');
+        $xiiClass = DB::table('sekolah_kelas')->insertGetId(['nama' => 'XII-1', 'tingkat' => 'XII']);
+        $xiiStudent = $this->createStudentWithClass($year, $xiiClass, 'Siswa XII', '0000000003');
+        $admin = $this->createUser('admin', 'admin-proses-satu-rombel', null);
+
+        $this->actingAs($admin)
+            ->get(route('admin.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => '*',
+            ]))
+            ->assertOk()
+            ->assertSee('name="kelas_asal" value="X-1"', false)
+            ->assertSee('name="kelas_asal" value="XI-1"', false)
+            ->assertSee('name="kelas_asal" value="XII-1"', false);
+
+        $this->actingAs($admin)
+            ->post(route('admin.kenaikan-kelas.proses'), [
+                'ta_aktif' => '2025/2026',
+                'ta_berikutnya' => '2026/2027',
+                'kelas_asal' => 'X-1',
+                'keputusan' => [$sourceStudent => 'Naik'],
+                'kelas_tujuan' => [$sourceStudent => 'XI-1'],
+            ])
+            ->assertRedirect(route('admin.kenaikan-mutasi', [
+                'tab' => 'kenaikan',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ]).'#riwayat');
+
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $sourceStudent,
+            'tahun_ajaran_id' => $year,
+            'kelas_id' => $sourceClass,
+            'keputusan_kenaikan' => 'NAIK',
+        ]);
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $xiStudent,
+            'tahun_ajaran_id' => $year,
+            'kelas_id' => $destinationClass,
+            'keputusan_kenaikan' => null,
+            'status' => 'Aktif',
+        ]);
+        $this->assertDatabaseHas('siswa_riwayat_kelas', [
+            'siswa_id' => $xiiStudent,
+            'tahun_ajaran_id' => $year,
+            'kelas_id' => $xiiClass,
+            'keputusan_kenaikan' => null,
+            'status' => 'Aktif',
+        ]);
+    }
+
     public function test_admin_can_delete_one_promotion_history_entry_and_restore_only_that_student(): void
     {
         [$year, $nextYear, $sourceClass, $destinationClass, , $firstStudent] = $this->seedPromotionData();
@@ -1630,6 +1755,28 @@ class TeacherClassPromotionTest extends TestCase
             'nama' => 'Fisika',
             'tingkat' => 'X,XI',
         ]);
+    }
+
+    private function createStudentWithClass(
+        int $yearId,
+        int $classId,
+        string $name,
+        string $nisn,
+        ?string $decision = null
+    ): int {
+        $studentId = DB::table('siswa_biodata')->insertGetId([
+            'nama_lengkap' => $name,
+            'nisn' => $nisn,
+        ]);
+        DB::table('siswa_riwayat_kelas')->insert([
+            'siswa_id' => $studentId,
+            'tahun_ajaran_id' => $yearId,
+            'kelas_id' => $classId,
+            'status' => 'Aktif',
+            'keputusan_kenaikan' => $decision,
+        ]);
+
+        return (int) $studentId;
     }
 
     private function seedPromotionData(): array
