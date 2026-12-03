@@ -1222,6 +1222,7 @@ class TeacherClassPromotionTest extends TestCase
             })
             ->assertSee('name="siswa_id"', false)
             ->assertSee('value="Meninggal dunia"', false)
+            ->assertSee('—')
             ->assertDontSee('name="keputusan[', false);
 
         $this->get(route('admin.kenaikan-mutasi', [
@@ -1283,6 +1284,35 @@ class TeacherClassPromotionTest extends TestCase
             'pengguna_id' => $admin->id,
             'aksi' => 'mutasi_siswa',
             'objek_id' => $student,
+        ]);
+    }
+
+    public function test_mutation_requires_a_destination_for_a_move_out(): void
+    {
+        [$year, , , , , $student] = $this->seedPromotionData();
+        $admin = $this->createUser('admin', 'admin-missing-destination', null);
+        $pageUrl = route('admin.kenaikan-mutasi', [
+            'tab' => 'mutasi',
+            'tahun_ajaran' => $year,
+            'kelas' => 'X-1',
+        ]);
+
+        $this->from($pageUrl)->actingAs($admin)
+            ->post(route('admin.mutasi-siswa.store'), [
+                'siswa_id' => $student,
+                'jenis' => 'Pindah keluar',
+                'tanggal' => '2026-03-01',
+                'tahun_ajaran' => $year,
+                'kelas' => 'X-1',
+            ])
+            ->assertRedirect($pageUrl)
+            ->assertSessionHasErrors([
+                'sekolah_tujuan' => 'Sekolah tujuan wajib diisi untuk mutasi pindah keluar.',
+            ]);
+
+        $this->assertDatabaseHas('siswa_biodata', [
+            'id' => $student,
+            'tanggal_keluar' => null,
         ]);
     }
 
@@ -1372,7 +1402,7 @@ class TeacherClassPromotionTest extends TestCase
         );
     }
 
-    public function test_mutation_records_an_exit_without_changing_existing_behavior(): void
+    public function test_mutation_records_an_exit_as_dash_even_if_a_destination_is_sent(): void
     {
         [$year, , , , , $student] = $this->seedPromotionData();
         $admin = $this->createUser('admin', 'admin-exit-mutation', null);
@@ -1392,7 +1422,7 @@ class TeacherClassPromotionTest extends TestCase
             'id' => $student,
             'tanggal_keluar' => '2026-03-01',
             'alasan_keluar' => 'Keluar',
-            'sekolah_tujuan' => 'Sekolah Tujuan',
+            'sekolah_tujuan' => '-',
         ]);
         $this->assertDatabaseHas('siswa_riwayat_kelas', [
             'siswa_id' => $student,

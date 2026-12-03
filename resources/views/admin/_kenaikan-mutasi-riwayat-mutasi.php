@@ -24,7 +24,9 @@
                         $kName = $rk?->kelas?->nama ?? ($m->kelas_keluar ?? '-');
                         $isMasuk = ($rk && $rk->status === 'Aktif') && ($m->jenis_registrasi === 'Pindahan');
                         $labelJenis = $isMasuk ? 'Pindahan Masuk' : ($rk ? $rk->status : 'Pindah Keluar');
-                        $tujuanAsal = $isMasuk ? ($m->pindahan_dari_sekolah ?? $m->sekolah_asal ?? '-') : ($m->sekolah_tujuan ?? '-');
+                        $tujuanAsal = $isMasuk
+                            ? ($m->pindahan_dari_sekolah ?? $m->sekolah_asal ?? '-')
+                            : (in_array($labelJenis, ['Keluar', 'Meninggal dunia'], true) ? '—' : ($m->sekolah_tujuan ?? '-'));
                     @endphp
                     <tr>
                         <td>

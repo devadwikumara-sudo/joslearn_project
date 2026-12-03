@@ -32,9 +32,10 @@
                     <option value="Meninggal dunia" {{ old('jenis') === 'Meninggal dunia' ? 'selected' : '' }}>Meninggal Dunia</option>
                 </select>
             </div>
-            <div id="mutasi-sekolah-tujuan-wrap">
-                <label for="mutasi-sekolah-tujuan" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Sekolah Tujuan</label>
-                <input id="mutasi-sekolah-tujuan" type="text" name="sekolah_tujuan" value="{{ old('sekolah_tujuan') }}" placeholder="mis. SMA Negeri 2 ..." maxlength="255" style="width:100%">
+            @php($jenisMutasi = old('jenis', 'Pindah keluar'))
+            <div id="mutasi-sekolah-tujuan-wrap" {{ $jenisMutasi !== 'Pindah keluar' ? 'hidden' : '' }}>
+                <label id="mutasi-sekolah-tujuan-label" for="mutasi-sekolah-tujuan" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Sekolah Tujuan{{ $jenisMutasi === 'Pindah keluar' ? ' *' : '' }}</label>
+                <input id="mutasi-sekolah-tujuan" type="text" name="sekolah_tujuan" value="{{ old('sekolah_tujuan') }}" placeholder="mis. SMA Negeri 2 ..." maxlength="255" {{ $jenisMutasi === 'Pindah keluar' ? 'required' : 'disabled' }} style="width:100%">
             </div>
             <div>
                 <label for="mutasi-tanggal" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Tanggal Mutasi *</label>
@@ -56,12 +57,18 @@
     var jenis = document.getElementById('mutasi-jenis');
     var tujuanWrap = document.getElementById('mutasi-sekolah-tujuan-wrap');
     var tujuan = document.getElementById('mutasi-sekolah-tujuan');
-    if (!jenis || !tujuanWrap || !tujuan) return;
+    var tujuanLabel = document.getElementById('mutasi-sekolah-tujuan-label');
+    if (!jenis || !tujuanWrap || !tujuan || !tujuanLabel) return;
 
     function updateTujuanField() {
-        var meninggal = jenis.value === 'Meninggal dunia';
-        tujuanWrap.hidden = meninggal;
-        tujuan.disabled = meninggal;
+        var isPindahKeluar = jenis.value === 'Pindah keluar';
+        tujuanWrap.hidden = !isPindahKeluar;
+        tujuan.disabled = !isPindahKeluar;
+        tujuan.required = isPindahKeluar;
+        tujuanLabel.textContent = isPindahKeluar ? 'Sekolah Tujuan *' : 'Sekolah Tujuan';
+        if (!isPindahKeluar) {
+            tujuan.value = '';
+        }
     }
 
     jenis.addEventListener('change', updateTujuanField);
