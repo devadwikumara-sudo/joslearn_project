@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -114,15 +115,32 @@ class KenaikanKelasController extends Controller
             $query->whereNull('keputusan_kenaikan');
         };
 
-        $siswaList = $kelasAsal === '*'
-            ? collect()
-            : SiswaBiodata::aktif((int) $taAktifId)
-                ->whereHas('riwayatKelas', $filterRiwayatBelumDiproses)
-                ->with(['riwayatKelas' => function (Builder|Relation $query) use ($filterRiwayatBelumDiproses): void {
-                    $filterRiwayatBelumDiproses($query);
-                    $query->with('kelas');
-                }])
-                ->get();
+        $siswaQuery = SiswaBiodata::aktif((int) $taAktifId)
+            ->whereHas('riwayatKelas', $filterRiwayatBelumDiproses)
+            ->with(['riwayatKelas' => function (Builder|Relation $query) use ($filterRiwayatBelumDiproses): void {
+                $filterRiwayatBelumDiproses($query);
+                $query->with('kelas');
+            }]);
+        $siswaList = collect();
+        $siswaPerKelas = collect();
+        if ($isAdmin && $tab === 'kenaikan' && $kelasAsal === '*') {
+            $siswaPerKelas = $siswaQuery
+                ->orderBy('nama_lengkap')
+                ->get()
+                ->groupBy(fn (SiswaBiodata $siswa): ?string => $siswa->riwayatKelas->first()?->kelas?->nama)
+                ->filter(fn (Collection $siswaRombel, string|int $namaKelas): bool => is_string($namaKelas) && $namaKelas !== '')
+                ->sortBy(fn (Collection $siswaRombel, string $namaKelas): array => [
+                    match ($this->tingkatKelas($namaKelas)) {
+                        'X' => 0,
+                        'XI' => 1,
+                        'XII' => 2,
+                        default => 3,
+                    },
+                    $namaKelas,
+                ]);
+        } elseif ($kelasAsal !== '*') {
+            $siswaList = $siswaQuery->get();
+        }
 
         $nextKelasMap = [];
         foreach ($kelasList as $k) {
@@ -134,6 +152,32 @@ class KenaikanKelasController extends Controller
                 $nextKelasMap[$k] = 'LULUS';
             }
         }
+        $kelasKenaikanData = $siswaPerKelas->map(function (Collection $siswaRombel, string $namaKelas) use ($kelasList): array {
+            $tingkat = $this->tingkatKelas($namaKelas);
+            $tingkatTujuanNaik = match ($tingkat) {
+                'X' => 'XI',
+                'XI' => 'XII',
+                default => null,
+            };
+
+            return [
+                'kelasAsal' => $namaKelas,
+                'siswaList' => $siswaRombel,
+                'isKelas12' => $tingkat === 'XII',
+                'kelasNaikList' => $tingkatTujuanNaik === null
+                    ? []
+                    : array_values(array_filter(
+                        $kelasList,
+                        fn (string $namaKelasTujuan): bool => $this->tingkatKelas($namaKelasTujuan) === $tingkatTujuanNaik
+                    )),
+                'judulTingkat' => match ($tingkat) {
+                    'X' => 'Tingkat X — naik ke XI',
+                    'XI' => 'Tingkat XI — naik ke XII',
+                    'XII' => 'Tingkat XII — kelulusan',
+                    default => 'Kenaikan Kelas',
+                },
+            ];
+        });
 
         $riwayatQuery = CatatanKenaikanKelas::with(['kelasAsal', 'tahunAjaranAsal', 'tahunAjaranTujuan'])
             ->whereNull('dibatalkan_at')
@@ -264,6 +308,8 @@ class KenaikanKelasController extends Controller
             'kelasAsal',
             'isKelas12',
             'siswaList',
+            'siswaPerKelas',
+            'kelasKenaikanData',
             'nextKelasMap',
             'riwayatKenaikanTerakhir',
             'riwayatKenaikanTerakhirBolehDibatalkan',
