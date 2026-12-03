@@ -163,7 +163,9 @@ class DokumenSiswaPdf
                     $mapelPerKelompok[$kelompok][$mapel['kode']] = $mapel['nama'];
                 }
             }
-            $data['tingkatMapel'] = [$tingkat => $mapelPerKelompok];
+            $data['tingkatMapel'] = [
+                $tingkat => self::urutkanKelompokMapel($mapelPerKelompok, true),
+            ];
             foreach ($data['siswaItems'][0]['riwayat'] as &$riwayatData) {
                 if ($riwayatData['riwayatKelas']->id !== $riwayat->id) {
                     continue;
@@ -175,6 +177,12 @@ class DokumenSiswaPdf
                 break;
             }
             unset($riwayatData);
+        }
+
+        if ($jenis === 'all') {
+            foreach ($data['tingkatMapel'] as $tingkat => $mapelPerKelompok) {
+                $data['tingkatMapel'][$tingkat] = self::urutkanKelompokMapel($mapelPerKelompok);
+            }
         }
 
         // Hanya diubah di memori (tidak disimpan) agar foto ikut tercetak.
@@ -194,6 +202,30 @@ class DokumenSiswaPdf
         );
 
         return Pdf::loadHTML($html)->setPaper(self::KERTAS_F4);
+    }
+
+    public static function urutkanKelompokMapel(array $kelompokMapel, bool $sertakanKelompokKosong = false): array
+    {
+        $mapelByCategory = $sertakanKelompokKosong
+            ? array_fill_keys(self::KELOMPOK_MAPEL, [])
+            : [];
+
+        foreach ($kelompokMapel as $namaKelompok => $daftarMapel) {
+            $kategori = self::kategoriMapel((string) $namaKelompok);
+            $mapelByCategory[$kategori] ??= [];
+            foreach ($daftarMapel as $kode => $nama) {
+                $mapelByCategory[$kategori][$kode] = $nama;
+            }
+        }
+
+        $urut = [];
+        foreach (self::KELOMPOK_MAPEL as $kelompok) {
+            if (array_key_exists($kelompok, $mapelByCategory)) {
+                $urut[$kelompok] = $mapelByCategory[$kelompok];
+            }
+        }
+
+        return $urut;
     }
 
     private static function kategoriMapel(string $kelompok): string
