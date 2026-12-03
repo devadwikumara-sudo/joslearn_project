@@ -47,12 +47,6 @@
 
 @section('content')
 <h2>Data Siswa</h2>
-@if(session('success'))
-    <div class="note ok" role="status">{{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="note err" role="alert">{{ session('error') }}</div>
-@endif
 @if(session('bulk_move_results'))
     <div class="card" style="margin-top:12px" aria-label="Hasil pindah kelas">
         <b>Hasil pindah kelas per siswa</b>
@@ -69,6 +63,10 @@
 <p class="sub">
     @if(count($kelasList) === 0)
         Belum ada kelas master; biodata tanpa riwayat kelas ditampilkan sebagai belum ditetapkan.
+    @elseif($statusFilter === 'Lulus')
+        Menampilkan seluruh data alumni dari semua tahun ajaran. Gunakan pencarian atau filter kelas untuk menyaring daftar.
+    @elseif($statusFilter === 'Pindah keluar')
+        Menampilkan seluruh data mutasi dari semua tahun ajaran. Gunakan pencarian atau filter kelas untuk menyaring daftar.
     @else
         Menampilkan seluruh siswa tahun ajaran terpilih. Pilih kelas atau gunakan pencarian untuk menyaring daftar.
     @endif
@@ -88,12 +86,13 @@
 
         <input type="text" name="q" placeholder="Cari nama / NIS / NISN / NIK" value="{{ $search }}" style="width:220px">
 
-        <select name="st">
-            <option value="">Semua status</option>
+        <select name="st" aria-label="Status siswa">
+            <option value="*" {{ $statusFilter === '*' ? 'selected' : '' }}>Semua status</option>
             @foreach(['Aktif' => 'Aktif', 'Lulus' => 'Alumni', 'Pindah keluar' => 'Mutasi'] as $value => $label)
                 <option value="{{ $value }}" {{ $statusFilter === $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
         </select>
+
         <button type="submit" class="btn">🔍 Cari</button>
 
     </form>
@@ -190,7 +189,11 @@
                 @php
                     $rk = $s->riwayatKelas->first();
                     $kelasNama = $rk?->kelas?->nama ?? 'Belum ditetapkan';
-                    $statusNama = $rk?->status ?? 'Belum diatur';
+                    $statusNama = match ($statusFilter) {
+                        'Lulus' => 'Lulus',
+                        'Pindah keluar' => 'Pindah keluar',
+                        default => $rk?->status ?? 'Belum diatur',
+                    };
                     $statusLabel = ['Lulus' => 'Alumni', 'Pindah keluar' => 'Mutasi'][$statusNama] ?? $statusNama;
                     $formEditUrl = route('admin.data-siswa', array_merge(request()->query(), [
                         'panel' => 'form',

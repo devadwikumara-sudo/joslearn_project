@@ -185,6 +185,42 @@ class DataSiswaBulkActionsTest extends TestCase
                 && ! $students->getCollection()->contains('id', $nonMatchingId));
     }
 
+    public function test_data_siswa_page_shows_a_toast_when_data_is_displayed(): void
+    {
+        $admin = $this->createAccount('admin');
+
+        $response = $this->actingAs($admin)->get(route('admin.data-siswa'));
+
+        $response->assertOk()
+            ->assertSee('window.toast("Data siswa berhasil ditampilkan.", 4500, "info");', false);
+    }
+
+    public function test_data_siswa_page_shows_success_flash_as_a_success_toast(): void
+    {
+        $admin = $this->createAccount('admin');
+
+        $response = $this->actingAs($admin)
+            ->withSession(['success' => 'Data siswa berhasil diperbarui.'])
+            ->get(route('admin.data-siswa'));
+
+        $response->assertOk()
+            ->assertSee('window.toast("Data siswa berhasil diperbarui.", 4500, "success");', false)
+            ->assertDontSee('Data siswa berhasil ditampilkan.');
+    }
+
+    public function test_data_siswa_page_shows_error_flash_as_an_error_toast(): void
+    {
+        $admin = $this->createAccount('admin');
+
+        $response = $this->actingAs($admin)
+            ->withSession(['error' => 'Data siswa gagal diperbarui.'])
+            ->get(route('admin.data-siswa'));
+
+        $response->assertOk()
+            ->assertSee('window.toast("Data siswa gagal diperbarui.", 4500, "error");', false)
+            ->assertDontSee('Data siswa berhasil ditampilkan.');
+    }
+
     public function test_delete_all_for_current_year_does_not_trash_students_from_other_years(): void
     {
         $this->actingAs($this->createAccount('admin'));
@@ -330,7 +366,7 @@ class DataSiswaBulkActionsTest extends TestCase
         ];
     }
 
-    public function test_admin_data_siswa_offers_status_labels_without_changing_move_target_options(): void
+    public function test_admin_data_siswa_offers_status_filter_and_limits_move_targets(): void
     {
         $this->createStudent('Siswa Aktif', 2, 1);
 
@@ -338,21 +374,75 @@ class DataSiswaBulkActionsTest extends TestCase
             ->get(route('admin.data-siswa'));
 
         $response->assertOk();
-
-        // Filter status daftar memetakan label; "Status tujuan" pindah kelas massal tetap hanya Aktif.
-        // Form pendataan di panel samping sengaja memuat semua status untuk mengedit satu siswa.
         $html = $response->getContent();
-        $this->assertSame(1, preg_match('/<select name="st">(.*?)<\/select>/s', $html, $filter));
-        $this->assertStringContainsString('value="Aktif" >Aktif', $filter[1]);
+        $this->assertSame(1, preg_match('/<select name="st" aria-label="Status siswa">(.*?)<\/select>/s', $html, $filter));
+        $this->assertStringContainsString('value="Aktif" selected>Aktif', $filter[1]);
         $this->assertStringContainsString('value="Lulus" >Alumni', $filter[1]);
         $this->assertStringContainsString('value="Pindah keluar" >Mutasi', $filter[1]);
-
-        if (preg_match('/<select name="target_status"[^>]*>(.*?)<\/select>/s', $html, $target)) {
-            foreach (['Lulus', 'Pindah keluar', 'Keluar'] as $status) {
-                $this->assertStringNotContainsString('value="'.$status.'"', $target[1]);
-            }
-            $this->assertStringContainsString('value="Aktif"', $target[1]);
+        $this->assertSame(1, preg_match('/<select name="target_status"[^>]*>(.*?)<\/select>/s', $html, $target));
+        foreach (['Lulus', 'Pindah keluar', 'Keluar'] as $status) {
+            $this->assertStringNotContainsString('value="'.$status.'"', $target[1]);
         }
+        $this->assertStringContainsString('value="Aktif"', $target[1]);
+    }
+
+    public function test_admin_status_filters_show_alumni_and_mutations_across_academic_years(): void
+    {
+        $admin = $this->createAccount('admin');
+        $alumniId = $this->createStudent('Siswa Alumni', 1, 1);
+        DB::table('siswa_biodata')->where('id', $alumniId)->update(['tahun_lulus' => '2026']);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', $alumniId)->update(['status' => 'Lulus']);
+
+        $mutationId = $this->createStudent('Siswa Mutasi', 1, 2);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', $mutationId)->update(['status' => 'Pindah keluar']);
+        $this->createStudent('Siswa Aktif', 2, 1);
+
+        $alumniResponse = $this->actingAs($admin)->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 2,
+            'st' => 'Lulus',
+        ]));
+
+        $alumniResponse->assertOk()
+            ->assertSee('Menampilkan seluruh data alumni dari semua tahun ajaran.')
+            ->assertViewHas('siswaList', fn ($students): bool => $students->getCollection()->pluck('id')->all() === [$alumniId]);
+
+        $this->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 2,
+            'st' => 'Lulus',
+            'panel' => 'form',
+            'mode' => 'edit',
+            'siswa' => $alumniId,
+        ]))
+            ->assertOk()
+            ->assertSee('Ubah Data Siswa')
+            ->assertSee('value="Lulus" selected', false);
+
+        $mutationResponse = $this->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 2,
+            'st' => 'Pindah keluar',
+        ]));
+
+        $mutationResponse->assertOk()
+            ->assertSee('Menampilkan seluruh data mutasi dari semua tahun ajaran.')
+            ->assertViewHas('siswaList', fn ($students): bool => $students->getCollection()->pluck('id')->all() === [$mutationId]);
+    }
+
+    public function test_all_status_filter_includes_active_and_graduated_students_for_selected_year(): void
+    {
+        $admin = $this->createAccount('admin');
+        $activeId = $this->createStudent('Siswa Aktif', 2, 1);
+        $graduateId = $this->createStudent('Siswa Lulus', 2, 3);
+        DB::table('siswa_biodata')->where('id', $graduateId)->update(['tahun_lulus' => '2026']);
+        DB::table('siswa_riwayat_kelas')->where('siswa_id', $graduateId)->update(['status' => 'Lulus']);
+
+        $response = $this->actingAs($admin)->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 2,
+            'st' => '*',
+        ]));
+
+        $response->assertOk()
+            ->assertViewHas('siswaList', fn ($students): bool => $students->getCollection()->contains('id', $activeId)
+                && $students->getCollection()->contains('id', $graduateId));
     }
 
     public function test_data_siswa_renders_the_shared_create_form_in_a_side_panel(): void
@@ -402,6 +492,47 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertRedirect($editPanelUrl);
     }
 
+    public function test_edit_panel_can_load_a_student_active_only_in_the_selected_academic_year(): void
+    {
+        $admin = $this->createAccount('admin');
+        $studentId = $this->createStudent('Siswa Riwayat Lama', 1, 1);
+
+        $response = $this->actingAs($admin)->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 1,
+            'panel' => 'form',
+            'mode' => 'edit',
+            'siswa' => $studentId,
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Ubah Data Siswa')
+            ->assertSee('value="2025/2026" selected', false)
+            ->assertSee('value="X-1" selected', false);
+    }
+
+    public function test_edit_panel_uses_the_academic_year_selected_in_the_student_list(): void
+    {
+        $admin = $this->createAccount('admin');
+        $studentId = $this->createStudent('Siswa Dua Riwayat', 1, 1);
+        DB::table('siswa_riwayat_kelas')->insert([
+            'siswa_id' => $studentId,
+            'tahun_ajaran_id' => 2,
+            'kelas_id' => 2,
+            'status' => 'Aktif',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.data-siswa', [
+            'tahun_ajaran' => 1,
+            'panel' => 'form',
+            'mode' => 'edit',
+            'siswa' => $studentId,
+        ]));
+
+        $response->assertOk()
+            ->assertSee('value="2025/2026" selected', false)
+            ->assertSee('value="X-1" selected', false);
+    }
+
     public function test_validation_error_reopens_form_panel_with_previous_input(): void
     {
         $admin = $this->createAccount('admin');
@@ -422,7 +553,9 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertOk()
             ->assertSee('id="student-form-panel"', false)
             ->assertSee('value="Nama Tetap Tersimpan"', false)
-            ->assertSee('role="alert"', false);
+            ->assertSee('role="alert"', false)
+            ->assertSee('Data siswa gagal ditambahkan:', false)
+            ->assertSee(', 4500, "error");', false);
     }
 
     public function test_photo_size_validation_message_is_in_indonesian(): void

@@ -21,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
@@ -65,14 +66,17 @@ class DataSiswaController extends Controller
 
         $kelasSelected = (string) $request->input('kelas', '');
         $search = trim($request->input('q', ''));
-        $statusFilter = trim($request->input('st', ''));
+        $statusFilter = trim($request->input('st', 'Aktif'));
+        if ($statusFilter === '') {
+            $statusFilter = 'Aktif';
+        }
 
         $kelasList = SekolahKelas::orderBy('nama')->pluck('nama')->toArray();
         sort($kelasList, SORT_NATURAL);
 
-        $query = $this->studentScopeQuery($taAktifId, $kelasSelected, $statusFilter, $search);
+        $query = $this->studentScopeQuery($taAktifId, $kelasSelected, $statusFilter, $search, true);
         $siswaList = $query->with(['riwayatKelas' => function (Relation $historyQuery) use ($taAktifId, $kelasSelected, $statusFilter): void {
-            $this->applyHistoryFilters($historyQuery, $taAktifId, $kelasSelected, $statusFilter);
+            $this->applyHistoryFilters($historyQuery, $taAktifId, $kelasSelected, $statusFilter, true);
             $historyQuery->with('kelas')->orderByDesc('tahun_ajaran_id');
         }])
             ->with(['riwayatKelasAkademik' => function (Relation $historyQuery): void {
@@ -100,7 +104,7 @@ class DataSiswaController extends Controller
         if ($formOpen && $formMode === 'edit') {
             $formStudentId = $request->query('siswa', $oldInput['_form_siswa'] ?? null);
             abort_unless(is_numeric($formStudentId) && (int) $formStudentId > 0, 404);
-            $formStudent = SiswaBiodata::aktif()
+            $formStudent = $this->studentScopeQuery($taAktifId, $kelasSelected, $statusFilter, $search, true)
                 ->with([
                     'berkas',
                     'riwayatKelas' => static function ($query): void {
@@ -110,10 +114,22 @@ class DataSiswaController extends Controller
                 ->findOrFail((int) $formStudentId);
         }
 
-        $formData = app(FormPendataanController::class)->formOptions($formStudent);
+        $formData = app(FormPendataanController::class)->formOptions($formStudent, $taAktifId);
         $formCloseQuery = $request->query();
         unset($formCloseQuery['panel'], $formCloseQuery['mode'], $formCloseQuery['siswa']);
         $formCloseUrl = route('admin.data-siswa', $formCloseQuery);
+
+        if ($request->hasSession()) {
+            $sessionErrors = $request->session()->get('errors');
+            $hasValidationErrors = $sessionErrors instanceof ViewErrorBag && $sessionErrors->any();
+            $hasFlashNotification = $request->session()->has('success')
+                || $request->session()->has('error')
+                || $request->session()->has('info');
+
+            if (! $hasValidationErrors && ! $hasFlashNotification) {
+                $request->session()->now('info', 'Data siswa berhasil ditampilkan.');
+            }
+        }
 
         return view('admin.data-siswa', compact(
             'taAktif',
@@ -145,9 +161,9 @@ class DataSiswaController extends Controller
         $kelasSelected = (string) $request->input('kelas', '');
         $statusFilter = trim((string) $request->input('st', ''));
         $search = trim((string) $request->input('q', ''));
-        $siswaList = $this->studentScopeQuery($taAktifId, $kelasSelected, $statusFilter, $search)
+        $siswaList = $this->studentScopeQuery($taAktifId, $kelasSelected, $statusFilter, $search, true)
             ->with(['riwayatKelas' => function (Relation $query) use ($taAktifId, $kelasSelected, $statusFilter): void {
-                $this->applyHistoryFilters($query, $taAktifId, $kelasSelected, $statusFilter);
+                $this->applyHistoryFilters($query, $taAktifId, $kelasSelected, $statusFilter, true);
                 $query->with('kelas')->orderByDesc('tahun_ajaran_id');
             }])
             ->orderBy('nama_lengkap')
@@ -203,9 +219,9 @@ class DataSiswaController extends Controller
         $statusFilter = (string) $request->input('st', '');
         $search = trim((string) $request->input('q', ''));
 
-        $siswaList = $this->studentScopeQuery($taId, $kelasSelected, $statusFilter, $search)
+        $siswaList = $this->studentScopeQuery($taId, $kelasSelected, $statusFilter, $search, true)
             ->with(['riwayatKelas' => function (Relation $historyQuery) use ($taId, $kelasSelected, $statusFilter): void {
-                $this->applyHistoryFilters($historyQuery, $taId, $kelasSelected, $statusFilter);
+                $this->applyHistoryFilters($historyQuery, $taId, $kelasSelected, $statusFilter, true);
                 $historyQuery->with(['kelas', 'tahunAjaran'])->orderByDesc('tahun_ajaran_id');
             }])
             ->orderBy('nama_lengkap')
@@ -312,12 +328,26 @@ class DataSiswaController extends Controller
         ])->findOrFail($id);
     }
 
-    private function studentScopeQuery(?int $tahunAjaranId, string $kelas, string $status, string $search): Builder
-    {
-        $query = SiswaBiodata::aktif();
-        if ($tahunAjaranId !== null || ($kelas !== '' && $kelas !== '*') || $status !== '') {
-            $query->whereHas('riwayatKelas', function (Builder $historyQuery) use ($tahunAjaranId, $kelas, $status): void {
-                $this->applyHistoryFilters($historyQuery, $tahunAjaranId, $kelas, $status);
+    private function studentScopeQuery(
+        ?int $tahunAjaranId,
+        string $kelas,
+        string $status,
+        string $search,
+        bool $showTerminalStatusesAcrossYears = false
+    ): Builder {
+        $query = match ($status) {
+            'Aktif' => SiswaBiodata::aktif($tahunAjaranId),
+            'Lulus' => SiswaBiodata::graduated(),
+            'Pindah keluar' => SiswaBiodata::alumni()
+                ->whereNotIn('siswa_biodata.id', SiswaBiodata::graduated()->select('id')),
+            '*' => SiswaBiodata::query(),
+            default => SiswaBiodata::aktif($tahunAjaranId),
+        };
+        $ignoreYear = $showTerminalStatusesAcrossYears && in_array($status, ['Lulus', 'Pindah keluar'], true);
+        $filterYearId = $ignoreYear ? null : $tahunAjaranId;
+        if ($filterYearId !== null || ($kelas !== '' && $kelas !== '*')) {
+            $query->whereHas('riwayatKelas', function (Builder $historyQuery) use ($filterYearId, $kelas, $status, $showTerminalStatusesAcrossYears): void {
+                $this->applyHistoryFilters($historyQuery, $filterYearId, $kelas, $status, $showTerminalStatusesAcrossYears);
             });
         }
 
@@ -336,9 +366,15 @@ class DataSiswaController extends Controller
         }
     }
 
-    private function applyHistoryFilters(Builder|Relation $query, ?int $tahunAjaranId, string $kelas, string $status): void
-    {
-        if ($tahunAjaranId !== null) {
+    private function applyHistoryFilters(
+        Builder|Relation $query,
+        ?int $tahunAjaranId,
+        string $kelas,
+        string $status,
+        bool $showTerminalStatusesAcrossYears = false
+    ): void {
+        $isTerminalStatus = in_array($status, ['Lulus', 'Pindah keluar'], true);
+        if ($tahunAjaranId !== null && ! ($showTerminalStatusesAcrossYears && $isTerminalStatus)) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
         }
 
@@ -346,7 +382,7 @@ class DataSiswaController extends Controller
             $query->whereHas('kelas', fn (Builder $kelasQuery) => $kelasQuery->where('nama', $kelas));
         }
 
-        if ($status !== '') {
+        if ($status !== '' && $status !== '*' && ! $isTerminalStatus) {
             $query->where('status', $status);
         }
     }
@@ -356,7 +392,7 @@ class DataSiswaController extends Controller
         $validated = $request->validate([
             'tahun_ajaran' => ['required', 'integer', 'exists:sekolah_tahun_ajaran,id'],
             'kelas' => ['nullable', 'string', 'max:64'],
-            'st' => ['nullable', 'in:Aktif,Lulus,Pindah keluar'],
+            'st' => ['nullable', 'in:*,Aktif,Lulus,Pindah keluar'],
             'q' => ['nullable', 'string', 'max:150'],
             'siswa_ids' => ['sometimes', 'array', 'min:1'],
             'siswa_ids.*' => ['required', 'integer', 'distinct', 'exists:siswa_biodata,id'],
@@ -515,7 +551,7 @@ class DataSiswaController extends Controller
         $validated = $request->validate([
             'tahun_ajaran' => ['required', 'string'],
             'kelas' => ['nullable', 'string', 'max:64'],
-            'st' => ['nullable', 'in:Aktif,Lulus,Pindah keluar'],
+            'st' => ['nullable', 'in:*,Aktif,Lulus,Pindah keluar'],
             'q' => ['nullable', 'string', 'max:150'],
             'konfirmasi' => ['required', 'in:hapus'],
             'siswa_ids' => ['sometimes', 'array', 'min:1'],

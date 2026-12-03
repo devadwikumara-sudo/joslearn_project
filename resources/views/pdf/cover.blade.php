@@ -13,24 +13,27 @@
     $kabupaten = ($sekolah->kabupaten ?? null) ?: 'Nganjuk';
     $provinsi = ($sekolah->provinsi ?? null) ?: 'Jawa Timur';
 
-    $borderPath = public_path('images/cover-border-gold.png');
-    $borderUri = is_file($borderPath)
-        ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($borderPath))
-        : null;
+    $coverImageUri = static function (string $path, string $mimeType): string {
+        $paths = [public_path($path)];
+        $documentRoot = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '');
+        if ($documentRoot !== '') {
+            $paths[] = rtrim($documentRoot, '/\\').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $path);
+        }
 
-    $logoJpg = public_path('images/tut-wuri-handayani.jpg');
-    $logoUri = is_file($logoJpg)
-        ? 'data:image/jpeg;base64,'.base64_encode((string) file_get_contents($logoJpg))
-        : null;
+        foreach ($paths as $imagePath) {
+            if (is_file($imagePath) && is_readable($imagePath)) {
+                return 'data:'.$mimeType.';base64,'.base64_encode((string) file_get_contents($imagePath));
+            }
+        }
+
+        return asset($path);
+    };
+
+    $borderUri = $coverImageUri('images/cover-border-gold.png', 'image/png');
+    $logoUri = $coverImageUri('images/tut-wuri-handayani.jpg', 'image/jpeg');
 @endphp
 <div class="pg dc cv cv-dynamic">
-    @if($borderUri)
-        <img class="cv-ornament-frame" src="{{ $borderUri }}" alt="">
-    @else
-        <div class="cv-frame-outer"></div>
-        <div class="cv-frame-gold"></div>
-        <div class="cv-frame-inner"></div>
-    @endif
+    <img class="cv-ornament-frame" src="{{ $borderUri }}" alt="">
 
     <div class="cv-inner">
         <div class="cv-top">
@@ -49,9 +52,7 @@
 
         <div class="cv-center">
             <div class="cv-crest">
-                @if($logoUri)
-                    <img src="{{ $logoUri }}" alt="Logo Tut Wuri Handayani">
-                @endif
+                <img src="{{ $logoUri }}" alt="Logo Tut Wuri Handayani">
             </div>
             <div class="cvh">
                 BUKU INDUK REGISTER PESERTA DIDIK<br>

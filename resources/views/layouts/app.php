@@ -203,22 +203,36 @@
             </div>
         </div>
 
-        @if(session('success'))
-            <div class="note ok">✅ {{ session('success') }}</div>
-        @endif
-        @if(session('error'))
-            <div class="note err">❌ {{ session('error') }}</div>
-        @endif
-        @if(session('info'))
-            <div class="note">ℹ️ {{ session('info') }}</div>
-        @endif
-
         @yield('content')
     </main>
 </div>
 
-{{-- Toast Container --}}
-<div id="ts"></div>
+@php
+    $toastNotifications = [];
+    foreach (['error', 'success', 'info'] as $type) {
+        $message = session($type);
+        if (is_string($message) && trim($message) !== '') {
+            $toastNotifications[] = ['type' => $type, 'message' => $message];
+        }
+    }
+
+    $validationMessage = isset($errors) ? $errors->first() : null;
+    if (filled($validationMessage)) {
+        $isStudentForm = request()->routeIs('admin.data-siswa')
+            && (request()->query('panel') === 'form' || old('_form_panel') === '1');
+
+        if ($isStudentForm) {
+            $formMode = old('_form_mode', request()->query('mode', 'create'));
+            $action = $formMode === 'edit' ? 'diperbarui' : 'ditambahkan';
+            $validationMessage = "Data siswa gagal {$action}: {$validationMessage}";
+        }
+
+        if (! in_array($validationMessage, array_column($toastNotifications, 'message'), true)) {
+            $toastNotifications[] = ['type' => 'error', 'message' => $validationMessage];
+        }
+    }
+@endphp
+<div id="ts" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <dialog
     id="josbook-confirm-dialog"
@@ -273,16 +287,53 @@ document.addEventListener('click', function(e){
 <script src="{{ asset('js/josbook-confirm.js') }}?v={{ file_exists(public_path('js/josbook-confirm.js')) ? filemtime(public_path('js/josbook-confirm.js')) : time() }}"></script>
 @stack('scripts')
 <script>
-function toast(message, duration) {
-    const container = document.getElementById('ts');
-    if (!container) return;
+(function () {
+    const queue = [];
+    let active = false;
 
-    container.textContent = message;
-    container.style.display = 'block';
-    window.setTimeout(function() {
-        container.style.display = 'none';
-    }, duration || 2500);
-}
+    function showNext() {
+        if (active || queue.length === 0) return;
+
+        const container = document.getElementById('ts');
+        if (!container) return;
+
+        const notification = queue.shift();
+        active = true;
+        container.textContent = notification.message;
+        container.dataset.type = notification.type;
+        container.setAttribute('role', notification.type === 'error' ? 'alert' : 'status');
+        container.setAttribute('aria-live', notification.type === 'error' ? 'assertive' : 'polite');
+        container.style.display = 'block';
+        container.classList.remove('toast-visible');
+        void container.offsetWidth;
+        container.classList.add('toast-visible');
+
+        window.setTimeout(function () {
+            container.classList.remove('toast-visible');
+            container.style.display = 'none';
+            container.textContent = '';
+            container.removeAttribute('data-type');
+            container.setAttribute('role', 'status');
+            container.setAttribute('aria-live', 'polite');
+            active = false;
+            showNext();
+        }, notification.duration);
+    }
+
+    window.toast = function (message, duration, type) {
+        if (typeof message !== 'string' || message.trim() === '') return;
+
+        queue.push({
+            message: message.trim(),
+            duration: Number.isFinite(duration) && duration > 0 ? duration : 2500,
+            type: ['success', 'error', 'info'].includes(type) ? type : 'info',
+        });
+        showNext();
+    };
+})();
+@foreach($toastNotifications as $notification)
+window.toast(@json($notification['message']), 4500, @json($notification['type']));
+@endforeach
 </script>
 </body>
 </html>

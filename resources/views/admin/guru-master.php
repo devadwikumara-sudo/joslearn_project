@@ -15,14 +15,6 @@
 @section('content')
 <h2>Guru &amp; Master</h2>
 
-@if(session('success'))
-    <div class="note ok">{{ session('success') }}</div>
-@endif
-
-@if(session('error'))
-    <div class="note err">{{ session('error') }}</div>
-@endif
-
 @if($tab !== 'guru')
     <p class="sub">Daftar ini menjadi tabel <code>kelas</code> dan <code>mapel</code>. Kelas dan mapel baru langsung dipakai di seluruh aplikasi (filter, editor nilai, import, PDF). Hanya yang ditambahkan di sini yang bisa dihapus, dan hanya bila belum dipakai.</p>
 @endif

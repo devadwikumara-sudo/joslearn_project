@@ -573,11 +573,6 @@
                     <b>Perhatian:</b> {{ $errors->first() }}
                 </div>
             @endif
-            @if(session('error'))
-                <div class="note err" role="alert" style="margin-bottom:18px;border-radius:12px">
-                    <b>Gagal:</b> {{ session('error') }}
-                </div>
-            @endif
             @if(count($tahunAjaranList) === 0)
                 <div class="note err" role="alert" style="margin-bottom:18px;border-radius:12px">
                     <b>Data Master Kurang:</b> Pilihan tahun ajaran belum tersedia. Silakan isi data tahun ajaran terlebih dahulu.
