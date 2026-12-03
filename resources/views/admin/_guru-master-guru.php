@@ -111,18 +111,18 @@
                     <td style="font-size:12.5px">{{ $g->nomor_hp ?? '-' }}</td>
                     <td style="white-space:nowrap;text-align:right">
                         @if($g->akun)
-                            <form action="{{ route('admin.data-guru.reset-sandi', $g->id) }}" method="POST" style="display:inline" onsubmit="return confirm('Reset sandi akun {{ $g->nama }}?')">
+                            <form action="{{ route('admin.data-guru.reset-sandi', $g->id) }}" method="POST" style="display:inline" data-confirm="Reset sandi akun {{ $g->nama }}?" data-confirm-title="Reset sandi akun?" data-confirm-ok="Ya, reset" data-confirm-variant="warning">
                                 @csrf
                                 <button type="submit" class="btn o" style="padding:4px 8px;font-size:11.5px" title="Reset Kata Sandi">🔑 Reset</button>
                             </form>
                         @else
-                            <form action="{{ route('admin.data-guru.buat-akun', $g->id) }}" method="POST" style="display:inline" onsubmit="return confirm('Buat akun login untuk {{ $g->nama }}?')">
+                            <form action="{{ route('admin.data-guru.buat-akun', $g->id) }}" method="POST" style="display:inline" data-confirm="Buat akun login untuk {{ $g->nama }}?" data-confirm-title="Buat akun login?" data-confirm-ok="Buat akun" data-confirm-variant="primary">
                                 @csrf
                                 <button type="submit" class="btn a" style="padding:4px 8px;font-size:11.5px" title="Buat Akun Akses">➕ Buat Akun</button>
                             </form>
                         @endif
                         <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px" onclick="editGuruData({{ \Illuminate\Support\Js::from($g) }})">✏ Edit</button>
-                        <form action="{{ route('admin.data-guru.destroy', $g->id) }}" method="POST" style="display:inline" onsubmit="return confirm('Hapus guru {{ $g->nama }}?')">
+                        <form action="{{ route('admin.data-guru.destroy', $g->id) }}" method="POST" style="display:inline" data-confirm="Hapus guru {{ $g->nama }}?" data-confirm-title="Hapus guru?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px" title="Hapus Data Guru">🗑</button>

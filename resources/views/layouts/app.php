@@ -220,6 +220,28 @@
 {{-- Toast Container --}}
 <div id="ts"></div>
 
+<dialog
+    id="josbook-confirm-dialog"
+    class="josbook-confirm-dialog"
+    aria-modal="true"
+    aria-labelledby="josbook-confirm-title"
+    aria-describedby="josbook-confirm-message"
+>
+    <div class="josbook-confirm-card">
+        <div class="josbook-confirm-content">
+            <div class="josbook-confirm-icon" data-confirm-icon aria-hidden="true"></div>
+            <div class="josbook-confirm-copy">
+                <h2 id="josbook-confirm-title" data-confirm-title>Konfirmasi tindakan</h2>
+                <p id="josbook-confirm-message" data-confirm-message></p>
+            </div>
+        </div>
+        <div class="josbook-confirm-actions">
+            <button type="button" class="josbook-confirm-cancel" data-confirm-cancel>Batal</button>
+            <button type="button" class="josbook-confirm-submit" data-confirm-submit data-variant="danger">Konfirmasi</button>
+        </div>
+    </div>
+</dialog>
+
 <script>
 function toggleUserMenu(){
     var btn = document.getElementById('user-tombol');
@@ -248,6 +270,7 @@ document.addEventListener('click', function(e){
 
 <script src="{{ asset('js/xlsx.full.min.js') }}"></script>
 <script src="{{ asset('js/josbook-excel.js') }}?v={{ file_exists(public_path('js/josbook-excel.js')) ? filemtime(public_path('js/josbook-excel.js')) : time() }}"></script>
+<script src="{{ asset('js/josbook-confirm.js') }}?v={{ file_exists(public_path('js/josbook-confirm.js')) ? filemtime(public_path('js/josbook-confirm.js')) : time() }}"></script>
 @stack('scripts')
 <script>
 function toast(message, duration) {

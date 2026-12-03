@@ -12,7 +12,7 @@
         @forelse($kelasList as $k)
             <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;background:#fff;border:1.5px solid #cbd5e1;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.05);transition:all 0.15s ease">
                 <span style="font-weight:700;font-size:13px;color:var(--admin-primary)">{{ $k->nama }}</span>
-                <form method="POST" action="{{ route('admin.master-kelas.destroy', $k->id) }}" style="display:inline" onsubmit="return confirm('Hapus kelas {{ $k->nama }}?')">
+                <form method="POST" action="{{ route('admin.master-kelas.destroy', $k->id) }}" style="display:inline" data-confirm="Hapus kelas {{ $k->nama }}?" data-confirm-title="Hapus kelas?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="type" value="kelas">

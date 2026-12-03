@@ -88,7 +88,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.setting.tahun-ajaran.hapus-data') }}" onsubmit="return confirm('Tindakan ini tidak dapat dibatalkan. Cadangan sistem otomatis dibuat terlebih dahulu. Lanjutkan penghapusan data?')">
+    <form method="POST" action="{{ route('admin.setting.tahun-ajaran.hapus-data') }}" data-confirm="Tindakan ini tidak dapat dibatalkan. Cadangan sistem otomatis dibuat terlebih dahulu. Lanjutkan penghapusan data?" data-confirm-title="Hapus data tahun ajaran?" data-confirm-ok="Ya, hapus data" data-confirm-variant="danger">
         @csrf
         @method('DELETE')
         <div style="display:grid;gap:12px;max-width:540px;margin-top:14px">
