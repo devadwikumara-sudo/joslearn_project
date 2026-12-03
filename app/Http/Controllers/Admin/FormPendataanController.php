@@ -123,16 +123,20 @@ class FormPendataanController extends Controller
      *     tahunAjaranTerpilih: ?string
      * }
      */
-    public function formOptions(?SiswaBiodata $siswa = null): array
+    public function formOptions(?SiswaBiodata $siswa = null, ?int $tahunAjaranId = null): array
     {
         $tahunAjaranList = $this->academicYearOptions();
         $kelasList = SekolahKelas::orderBy('nama')->pluck('nama')->all();
         sort($kelasList, SORT_NATURAL);
         $tahunAjaranAktif = SekolahTahunAjaran::where('sedang_berjalan', 1)->first();
-        $tahunAjaranTerpilih = $siswa?->riwayatKelas
-            ?->firstWhere('tahun_ajaran_id', $tahunAjaranAktif?->id)
-            ?->tahunAjaran?->nama
-            ?? $siswa?->riwayatKelas?->first()?->tahunAjaran?->nama
+        $riwayatTahunTerpilih = $tahunAjaranId === null
+            ? null
+            : $siswa?->riwayatKelas?->firstWhere('tahun_ajaran_id', $tahunAjaranId);
+        $tahunAjaranTerpilih = $riwayatTahunTerpilih?->tahunAjaran?->nama
+            ?? $siswa?->riwayatKelas
+                ?->firstWhere('tahun_ajaran_id', $tahunAjaranAktif?->id)
+                ?->tahunAjaran?->nama
+                ?? $siswa?->riwayatKelas?->first()?->tahunAjaran?->nama
             ?? $tahunAjaranAktif?->nama
             ?? $tahunAjaranList[0]
             ?? null;
@@ -197,7 +201,7 @@ class FormPendataanController extends Controller
                 'exception' => $exception,
             ]);
 
-            return back()->withInput()->with('error', 'Gagal menyimpan data siswa. Periksa log aplikasi atau hubungi administrator.');
+            return back()->withInput()->with('error', 'Data siswa gagal ditambahkan. Periksa log aplikasi atau hubungi administrator.');
         }
 
         $this->deleteStoredFiles($replacedFilePaths);
@@ -269,7 +273,7 @@ class FormPendataanController extends Controller
                 'exception' => $exception,
             ]);
 
-            return back()->withInput()->with('error', 'Gagal memperbarui data siswa. Periksa log aplikasi atau hubungi administrator.');
+            return back()->withInput()->with('error', 'Data siswa gagal diperbarui. Periksa log aplikasi atau hubungi administrator.');
         }
 
         $this->deleteStoredFiles($replacedFilePaths);

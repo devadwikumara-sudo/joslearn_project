@@ -16,14 +16,6 @@
 <h2>Setting</h2>
 <p class="sub">Kelola profil sekolah, tahun ajaran, cadangan, data terhapus, aktivitas, dan akun.</p>
 
-@if(session('success'))
-<div class="note ok">{{ session('success') }}</div>
-@endif
-
-@if(session('error'))
-<div class="note err">{{ session('error') }}</div>
-@endif
-
 @if($errors->any())
 <div class="note err">
     <ul style="margin:0;padding-left:20px">

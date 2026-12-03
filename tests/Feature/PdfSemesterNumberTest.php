@@ -78,6 +78,63 @@ class PdfSemesterNumberTest extends TestCase
         $this->assertStringNotContainsString('CONTOH', $html);
     }
 
+    public function test_cover_uses_public_asset_urls_when_php_cannot_find_cover_images(): void
+    {
+        $application = app();
+        $originalPublicPath = $application->publicPath();
+        $originalDocumentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $hadDocumentRoot = array_key_exists('DOCUMENT_ROOT', $_SERVER);
+        $missingPublicPath = $originalPublicPath.DIRECTORY_SEPARATOR.'missing-public-assets';
+        $application->usePublicPath($missingPublicPath);
+        $_SERVER['DOCUMENT_ROOT'] = $missingPublicPath;
+
+        try {
+            $html = view('pdf.cover', [
+                'sekolah' => (object) [],
+                'kelasNama' => 'X-1',
+                'angkatan' => 2024,
+            ])->render();
+        } finally {
+            $application->usePublicPath($originalPublicPath);
+            if ($hadDocumentRoot) {
+                $_SERVER['DOCUMENT_ROOT'] = $originalDocumentRoot;
+            } else {
+                unset($_SERVER['DOCUMENT_ROOT']);
+            }
+        }
+
+        $this->assertStringContainsString('src="'.asset('images/cover-border-gold.png').'"', $html);
+        $this->assertStringContainsString('src="'.asset('images/tut-wuri-handayani.jpg').'"', $html);
+    }
+
+    public function test_cover_embeds_public_root_images_when_php_public_path_is_different(): void
+    {
+        $application = app();
+        $originalPublicPath = $application->publicPath();
+        $originalDocumentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $hadDocumentRoot = array_key_exists('DOCUMENT_ROOT', $_SERVER);
+        $application->usePublicPath($originalPublicPath.DIRECTORY_SEPARATOR.'missing-public-assets');
+        $_SERVER['DOCUMENT_ROOT'] = $originalPublicPath;
+
+        try {
+            $html = view('pdf.cover', [
+                'sekolah' => (object) [],
+                'kelasNama' => 'X-1',
+                'angkatan' => 2024,
+            ])->render();
+        } finally {
+            $application->usePublicPath($originalPublicPath);
+            if ($hadDocumentRoot) {
+                $_SERVER['DOCUMENT_ROOT'] = $originalDocumentRoot;
+            } else {
+                unset($_SERVER['DOCUMENT_ROOT']);
+            }
+        }
+
+        $this->assertStringContainsString('src="data:image/png;base64,', $html);
+        $this->assertStringContainsString('src="data:image/jpeg;base64,', $html);
+    }
+
     public function test_graduation_school_name_is_written_in_full_as_sma_negeri_1_rejoso(): void
     {
         $siswa = new SiswaBiodata([

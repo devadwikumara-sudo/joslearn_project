@@ -12,12 +12,6 @@
     <a href="{{ route('guru.log-aktivitas') }}" class="btn o">📜 Log Aktivitas Saya</a>
 </div>
 
-@if(session('success'))
-    <div class="note ok" style="margin-bottom:16px">
-        ✔ {{ session('success') }}
-    </div>
-@endif
-
 @if($errors->any())
     <div class="note err" style="margin-bottom:16px">
         <b style="display:block;margin-bottom:4px">Terdapat kesalahan pengisian:</b>

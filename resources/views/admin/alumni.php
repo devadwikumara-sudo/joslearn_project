@@ -97,9 +97,6 @@
 <h2>Alumni</h2>
 <p class="sub">Data lulus dan pindah/keluar, kontrol induk, serta pelacakan alumni · {{ $totalFiltered }} data · klik baris atau tombol Lihat/Edit untuk membuka panel alumni</p>
 
-@if(session('success'))
-<div class="note ok">{{ session('success') }}</div>
-@endif
 @if($errors->any())
 <div class="note err" role="alert">{{ $errors->first() }}</div>
 @endif
