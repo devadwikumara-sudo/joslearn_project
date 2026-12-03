@@ -174,7 +174,7 @@
 </form>
 
 <div class="bar" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">
-    <form method="POST" action="{{ route('admin.alumni.bulk-delete') }}" style="margin:0" onsubmit="return confirm('Semua alumni yang cocok dengan filter saat ini akan dipindahkan ke Tempat Sampah. Lanjutkan?')">
+    <form method="POST" action="{{ route('admin.alumni.bulk-delete') }}" style="margin:0" data-confirm="Semua alumni yang cocok dengan filter saat ini akan dipindahkan ke Tempat Sampah. Lanjutkan?" data-confirm-title="Hapus semua hasil filter?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
         @csrf
         @method('DELETE')
         <input type="hidden" name="mode" value="all">
@@ -185,7 +185,7 @@
         <input type="hidden" name="konfirmasi" value="hapus">
         <button type="submit" class="btn x" {{ $totalFiltered === 0 ? 'disabled' : '' }}>🗑 Hapus semua hasil filter ({{ $totalFiltered }})</button>
     </form>
-    <form id="alumni-delete-selected-form" method="POST" action="{{ route('admin.alumni.bulk-delete') }}" style="display:none" onsubmit="return confirm('Alumni yang dipilih akan dipindahkan ke Tempat Sampah. Lanjutkan?')">
+    <form id="alumni-delete-selected-form" method="POST" action="{{ route('admin.alumni.bulk-delete') }}" style="display:none" data-confirm="Alumni yang dipilih akan dipindahkan ke Tempat Sampah. Lanjutkan?" data-confirm-title="Hapus alumni terpilih?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
         @csrf
         @method('DELETE')
         <input type="hidden" name="mode" value="selected">
@@ -291,7 +291,7 @@
                         @if($isGraduated)
                             <button type="button" class="btn alumni-tracking-action {{ $s->pelacakan_count ? 'tracked' : 'pending' }}" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniEdit(this, 'tracking')" title="{{ $s->pelacakan_count ? 'Ubah pelacakan terakhir' : 'Catat kelanjutan alumni' }}">{{ $s->pelacakan_count ? 'Sudah dilacak' : 'Lacak' }}</button>
                         @endif
-                        <form method="POST" action="{{ route('admin.data-siswa.destroy', $s->id) }}" style="display:inline" onsubmit="return confirm('Pindahkan data ke tempat sampah?')">
+                        <form method="POST" action="{{ route('admin.data-siswa.destroy', $s->id) }}" style="display:inline" data-confirm="Pindahkan data ke tempat sampah?" data-confirm-title="Pindahkan data siswa?" data-confirm-ok="Ya, pindahkan" data-confirm-variant="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn x">🗑</button>
@@ -412,7 +412,7 @@
                 </section>
                 @if($selectedAlumni->isGraduated())
                     @if($canCancelGraduation)
-                        <form class="alumni-side-form" method="POST" action="{{ route('admin.alumni.cancel-graduation', $selectedAlumni->id) }}" onsubmit="return confirm('Batalkan kelulusan dan kembalikan siswa menjadi aktif?')">
+                        <form class="alumni-side-form" method="POST" action="{{ route('admin.alumni.cancel-graduation', $selectedAlumni->id) }}" data-confirm="Batalkan kelulusan dan kembalikan siswa menjadi aktif?" data-confirm-title="Batalkan kelulusan?" data-confirm-ok="Ya, batalkan" data-confirm-variant="warning">
                             @csrf
                             <input type="hidden" name="aj" value="{{ $aj }}">
                             <input type="hidden" name="ay" value="{{ $ay }}">
@@ -427,7 +427,7 @@
                     @endif
                 @elseif(in_array($selectedAlumni->status_alumni, ['Pindah keluar', 'Keluar', 'Meninggal dunia'], true))
                     @if($canCancelTransfer)
-                        <form class="alumni-side-form" method="POST" action="{{ route('admin.alumni.cancel-transfer', $selectedAlumni->id) }}" onsubmit="return confirm('Batalkan mutasi keluar dan kembalikan siswa ke Data Siswa aktif?')">
+                        <form class="alumni-side-form" method="POST" action="{{ route('admin.alumni.cancel-transfer', $selectedAlumni->id) }}" data-confirm="Batalkan mutasi keluar dan kembalikan siswa ke Data Siswa aktif?" data-confirm-title="Batalkan mutasi keluar?" data-confirm-ok="Ya, batalkan" data-confirm-variant="warning">
                             @csrf
                             <input type="hidden" name="aj" value="{{ $aj }}">
                             <input type="hidden" name="ay" value="{{ $ay }}">
@@ -478,7 +478,7 @@
     </form>
 </div>
 
-<form id="alumni-tracking-delete-form" method="POST" style="display:none">
+<form id="alumni-tracking-delete-form" method="POST" style="display:none" data-confirm="Hapus riwayat pelacakan ini?" data-confirm-title="Hapus riwayat pelacakan?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
     @csrf
     @method('DELETE')
 </form>
@@ -883,11 +883,11 @@ if (alumniTableScroll && alumniTable && alumniHorizontalScrollbar && alumniHoriz
 
 document.getElementById('alumni-edit-tracking-history').addEventListener('click', (event) => {
     const button = event.target.closest('[data-tracking-delete-url]');
-    if (!button || !window.confirm('Hapus riwayat pelacakan ini?')) return;
+    if (!button) return;
 
     const form = document.getElementById('alumni-tracking-delete-form');
     form.action = button.dataset.trackingDeleteUrl;
-    form.submit();
+    form.requestSubmit();
 });
 
 document.addEventListener('keydown', (event) => {

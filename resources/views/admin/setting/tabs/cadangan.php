@@ -51,7 +51,7 @@
             ⚠ <b>Penting:</b> Seluruh data saat ini akan disinkronkan sesuai file cadangan. Sistem otomatis membuat cadangan darurat sesaat sebelum proses pemulihan dieksekusi.
         </div>
 
-        <form method="POST" action="{{ route('admin.setting.cadangan.pulihkan') }}" enctype="multipart/form-data" style="display:grid;gap:14px;flex:1" onsubmit="return confirm('Data saat ini akan ditimpa dengan berkas cadangan ini. Snapshot darurat akan dibuat otomatis. Lanjutkan pemulihan?')">
+        <form method="POST" action="{{ route('admin.setting.cadangan.pulihkan') }}" enctype="multipart/form-data" style="display:grid;gap:14px;flex:1" data-confirm="Data saat ini akan ditimpa dengan berkas cadangan ini. Snapshot darurat akan dibuat otomatis. Lanjutkan pemulihan?" data-confirm-title="Pulihkan cadangan data?" data-confirm-ok="Ya, pulihkan" data-confirm-variant="warning">
             @csrf
             <div>
                 <label for="backup-file" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Pilih Berkas Cadangan JSON *</label>

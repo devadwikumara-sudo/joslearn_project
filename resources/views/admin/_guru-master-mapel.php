@@ -34,7 +34,7 @@
                             </div>
                         </td>
                         <td style="text-align:right">
-                            <form method="POST" action="{{ route('admin.master-mapel.destroy', $m->id) }}" style="display:inline" onsubmit="return confirm('Hapus mapel {{ $m->nama }}?')">
+                            <form method="POST" action="{{ route('admin.master-mapel.destroy', $m->id) }}" style="display:inline" data-confirm="Hapus mapel {{ $m->nama }}?" data-confirm-title="Hapus mata pelajaran?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="type" value="mapel">

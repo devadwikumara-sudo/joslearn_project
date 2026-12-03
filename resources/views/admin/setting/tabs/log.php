@@ -25,7 +25,7 @@
 </form>
 
 <form method="POST" action="{{ route('admin.setting.log.hapus') }}" class="bar" style="justify-content:flex-end;margin-bottom:14px"
-    onsubmit="return confirm('Hapus semua catatan aktivitas yang sesuai dengan filter saat ini?')">
+    data-confirm="Hapus semua catatan aktivitas yang sesuai dengan filter saat ini?" data-confirm-title="Hapus catatan aktivitas?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
     @csrf
     @method('DELETE')
     <input type="hidden" name="lf" value="{{ $lf }}">

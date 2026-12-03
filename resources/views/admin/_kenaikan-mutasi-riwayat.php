@@ -17,7 +17,7 @@
             </div>
             <span class="sp"></span>
             @if($riwayatKenaikanTerakhirBolehDibatalkan)
-                <form action="{{ route($routePrefix . '.kenaikan-kelas.batalkan', $riwayatKenaikanTerakhir->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan kenaikan kelas ini? Data riwayat siswa akan dikembalikan ke kondisi sebelum diproses.')">
+                <form action="{{ route($routePrefix . '.kenaikan-kelas.batalkan', $riwayatKenaikanTerakhir->id) }}" method="POST" data-confirm="Apakah Anda yakin ingin membatalkan kenaikan kelas ini? Data riwayat siswa akan dikembalikan ke kondisi sebelum diproses." data-confirm-title="Batalkan kenaikan kelas?" data-confirm-ok="Ya, batalkan" data-confirm-variant="danger">
                     @csrf
                     <button type="submit" class="btn x" style="font-size:12px;padding:5px 12px">↩ Batalkan Kenaikan Terakhir</button>
                 </form>
@@ -65,7 +65,7 @@
                             <td>{{ $riwayat['tanggal'] }}</td>
                             <td style="text-align:right">
                                 @if($riwayat['boleh_hapus'])
-                                    <form action="{{ route($routePrefix . '.kenaikan-kelas.siswa.batalkan', [$riwayat['batch_id'], $riwayat['siswa_id']]) }}" method="POST" style="display:inline" onsubmit="return confirm('Hapus riwayat siswa ini dan batalkan kenaikannya? Siswa akan dikembalikan ke kelas asal.')">
+                                    <form action="{{ route($routePrefix . '.kenaikan-kelas.siswa.batalkan', [$riwayat['batch_id'], $riwayat['siswa_id']]) }}" method="POST" style="display:inline" data-confirm="Hapus riwayat siswa ini dan batalkan kenaikannya? Siswa akan dikembalikan ke kelas asal." data-confirm-title="Hapus riwayat kenaikan siswa?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px">Hapus</button>

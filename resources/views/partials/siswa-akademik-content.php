@@ -107,7 +107,7 @@
                                                     data-update-url="{{ route('siswa.akademik.update', ['siswa' => $siswa->id, 'jenis' => 'nilai', 'record' => $gradeRow->id]) }}"
                                                     data-values="{{ json_encode(['riwayat_kelas_id' => $history->id, 'semester' => $term, 'mapel_id' => $gradeRow->mapel_id, 'nilai_angka' => $gradeRow->nilai_angka], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
                                                     data-mapel-options="{{ json_encode($mapelPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">Ubah</button>
-                                                <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'nilai', 'record' => $gradeRow->id]) }}" onsubmit="return confirm('Hapus baris nilai ini?')">
+                                                <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'nilai', 'record' => $gradeRow->id]) }}" data-confirm="Hapus baris nilai ini?" data-confirm-title="Hapus nilai?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn x">Hapus</button>
@@ -149,7 +149,7 @@
                                                 data-title="Ubah kehadiran"
                                                 data-update-url="{{ route('siswa.akademik.update', ['siswa' => $siswa->id, 'jenis' => 'kehadiran', 'record' => $termAttendance->id]) }}"
                                                 data-values="{{ json_encode(['riwayat_kelas_id' => $history->id, 'semester' => $term, 'sakit' => $termAttendance->sakit, 'izin' => $termAttendance->izin, 'alpa' => $termAttendance->alpa, 'kokurikuler' => $termAttendance->kokurikuler], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">Ubah</button>
-                                            <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'kehadiran', 'record' => $termAttendance->id]) }}" onsubmit="return confirm('Hapus baris kehadiran ini?')">
+                                            <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'kehadiran', 'record' => $termAttendance->id]) }}" data-confirm="Hapus baris kehadiran ini?" data-confirm-title="Hapus kehadiran?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn x">Hapus</button>
@@ -179,7 +179,7 @@
                                                     data-title="Ubah ekstrakurikuler"
                                                     data-update-url="{{ route('siswa.akademik.update', ['siswa' => $siswa->id, 'jenis' => 'ekskul', 'record' => $activity->id]) }}"
                                                     data-values="{{ json_encode(['riwayat_kelas_id' => $history->id, 'semester' => $term, 'nama_kegiatan' => $activity->nama_kegiatan, 'predikat' => $activity->predikat], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">Ubah</button>
-                                                <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'ekskul', 'record' => $activity->id]) }}" onsubmit="return confirm('Hapus baris ekstrakurikuler ini?')">
+                                                <form method="POST" action="{{ route('siswa.akademik.destroy', ['siswa' => $siswa->id, 'jenis' => 'ekskul', 'record' => $activity->id]) }}" data-confirm="Hapus baris ekstrakurikuler ini?" data-confirm-title="Hapus ekstrakurikuler?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn x">Hapus</button>

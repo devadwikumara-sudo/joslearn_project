@@ -38,7 +38,7 @@
                                 <input type="hidden" name="id" value="{{ $s->id }}">
                                 <button type="submit" class="btn a" style="padding:4px 9px;font-size:11.5px">↩ Pulihkan</button>
                             </form>
-                            <form method="POST" action="{{ route('admin.sampah.hapus-permanen') }}" style="display:inline" onsubmit="return confirm('Hapus permanen data siswa {{ $s->nama_lengkap }}? Tindakan ini tidak dapat dibatalkan.')">
+                            <form method="POST" action="{{ route('admin.sampah.hapus-permanen') }}" style="display:inline" data-confirm="Hapus permanen data siswa {{ $s->nama_lengkap }}? Tindakan ini tidak dapat dibatalkan." data-confirm-title="Hapus permanen data siswa?" data-confirm-ok="Ya, hapus permanen" data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="tipe" value="siswa">
@@ -65,7 +65,7 @@
                                 <input type="hidden" name="id" value="{{ $g->id }}">
                                 <button type="submit" class="btn a" style="padding:4px 9px;font-size:11.5px">↩ Pulihkan</button>
                             </form>
-                            <form method="POST" action="{{ route('admin.sampah.hapus-permanen') }}" style="display:inline" onsubmit="return confirm('Hapus permanen data guru {{ $g->nama }}? Tindakan ini tidak dapat dibatalkan.')">
+                            <form method="POST" action="{{ route('admin.sampah.hapus-permanen') }}" style="display:inline" data-confirm="Hapus permanen data guru {{ $g->nama }}? Tindakan ini tidak dapat dibatalkan." data-confirm-title="Hapus permanen data guru?" data-confirm-ok="Ya, hapus permanen" data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="tipe" value="guru">

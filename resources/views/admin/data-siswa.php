@@ -121,7 +121,7 @@
             <button type="button" class="btn x" disabled title="Pilih satu kelas terlebih dahulu">Hapus semua kelas ini</button>
         @endif
         @if($taAktifDefaultId)
-            <form method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="margin:0" onsubmit="return confirm('Semua profil siswa yang memiliki riwayat pada tahun ajaran berjalan akan dipindahkan ke Tempat Sampah. Riwayat tahun lain pada profil yang sama ikut terhapus. Lanjutkan?')">
+            <form method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="margin:0" data-confirm="Semua profil siswa yang memiliki riwayat pada tahun ajaran berjalan akan dipindahkan ke Tempat Sampah. Riwayat tahun lain pada profil yang sama ikut terhapus. Lanjutkan?" data-confirm-title="Hapus semua data tahun ini?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="tahun_ajaran" value="{{ $taAktifDefaultId }}">
@@ -146,7 +146,7 @@
             <button type="button" class="btn o" onclick="openBulkMovePanel()">⇄ Pindah kelas</button>
             <button type="button" id="delete-selected-button" class="btn x" onclick="deleteSelectedStudents()" disabled>🗑 Hapus terpilih</button>
             @if($kelasSelected !== '' && $kelasSelected !== '*')
-                <form method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="margin:0" onsubmit="return confirm('Semua siswa kelas {{ $kelasSelected }} pada {{ $tahunAjaranTerpilihId === '*' ? 'semua tahun ajaran' : 'tahun ajaran yang dipilih' }} akan dipindahkan ke Tempat Sampah. Seluruh riwayat pada profil siswa ikut terhapus. Lanjutkan?')">
+                <form method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="margin:0" data-confirm="Semua siswa kelas {{ $kelasSelected }} pada {{ $tahunAjaranTerpilihId === '*' ? 'semua tahun ajaran' : 'tahun ajaran yang dipilih' }} akan dipindahkan ke Tempat Sampah. Seluruh riwayat pada profil siswa ikut terhapus. Lanjutkan?" data-confirm-title="Hapus semua siswa kelas ini?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="tahun_ajaran" value="{{ $tahunAjaranTerpilihId }}">
@@ -158,7 +158,7 @@
         </div>
     </div>
 
-    <form id="delete-selected-form" method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="display:none">
+    <form id="delete-selected-form" method="POST" action="{{ route('admin.data-siswa.bulk-delete') }}" style="display:none" data-confirm="Pindahkan data siswa terpilih ke Tempat Sampah?" data-confirm-title="Hapus siswa terpilih?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
         @csrf
         @method('DELETE')
         <input type="hidden" name="tahun_ajaran" value="{{ $tahunAjaranTerpilihId }}">
@@ -235,7 +235,7 @@
                         <a href="{{ route('admin.data-siswa.pdf', $s->id) }}" class="btn a" style="padding:4px 9px;font-size:12px">⬇ PDF</a>
                         <a href="{{ $formEditUrl }}" class="btn o" style="padding:4px 9px;font-size:12px">✏ Ubah</a>
                         <button type="button" class="btn o" style="padding:4px 9px;font-size:12px" title="Pindah kelas" aria-label="Pindah kelas {{ $s->nama_lengkap }}" onclick="openBulkMovePanel([{{ $s->id }}])">⇄</button>
-                        <form action="{{ route('admin.data-siswa.destroy', $s->id) }}" method="POST" style="display:inline" onsubmit="return confirm('Pindahkan data {{ $s->nama_lengkap }} ke tempat sampah?')">
+                        <form action="{{ route('admin.data-siswa.destroy', $s->id) }}" method="POST" style="display:inline" data-confirm="Pindahkan data {{ $s->nama_lengkap }} ke tempat sampah?" data-confirm-title="Pindahkan data siswa?" data-confirm-ok="Ya, pindahkan" data-confirm-variant="danger">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn x" style="padding:4px 8px;font-size:12px" title="Pindahkan ke tempat sampah">🗑</button>
@@ -267,7 +267,7 @@
                     <p class="note">Pilih satu tahun ajaran pada filter sebelum memindahkan siswa.</p>
                 @else
                     <p class="bulk-move-copy" style="margin-bottom:14px">Kelas siswa pada tahun ajaran terpilih akan diubah. Pilih kotak di tabel untuk memindahkan siswa tertentu; tanpa pilihan, tombol sekunder memindahkan seluruh hasil filter.</p>
-                    <form id="bulk-update-form" method="POST" action="{{ route('admin.data-siswa.bulk-update') }}" onsubmit="return confirmBulkUpdate(this, {{ $siswaList->total() }})">
+                    <form id="bulk-update-form" method="POST" action="{{ route('admin.data-siswa.bulk-update') }}" data-confirm="Terapkan penempatan ke semua {{ $siswaList->total() }} siswa pada filter ini?" data-confirm-title="Konfirmasi perubahan penempatan" data-confirm-ok="Ya, pindahkan" data-confirm-variant="warning">
                         @csrf
                         <input type="hidden" name="tahun_ajaran" value="{{ $tahunAjaranTerpilihId }}">
                         <input type="hidden" name="kelas" value="{{ $kelasSelected }}">
@@ -420,9 +420,12 @@ function closeBulkMovePanel(event, modal) {
 
 function deleteSelectedStudents() {
     const ids = selectedStudentIds();
-    if (!ids.length || !confirm('Pindahkan ' + ids.length + ' data siswa terpilih ke Tempat Sampah?')) return;
+    if (!ids.length) return;
 
     const form = document.getElementById('delete-selected-form');
+    form.querySelectorAll('input[name="siswa_ids[]"]').forEach(function(input) {
+        input.remove();
+    });
     ids.forEach(function(id) {
         const input = document.createElement('input');
         input.type = 'hidden';
@@ -430,7 +433,8 @@ function deleteSelectedStudents() {
         input.value = id;
         form.appendChild(input);
     });
-    form.submit();
+    form.dataset.confirm = 'Pindahkan ' + ids.length + ' data siswa terpilih ke Tempat Sampah?';
+    form.requestSubmit();
 }
 
 function moveSelectedStudents() {
@@ -450,6 +454,10 @@ function moveSelectedStudents() {
         input.value = id;
         container.appendChild(input);
     });
+    const selectedCount = form.querySelectorAll('input[name="siswa_ids[]"]').length;
+    if (selectedCount) {
+        form.dataset.confirm = 'Pindahkan ' + selectedCount + ' siswa terpilih ke penempatan tujuan?';
+    }
     form.requestSubmit();
 }
 
@@ -457,14 +465,6 @@ function moveFilteredStudents() {
     const container = document.getElementById('selected-move-ids');
     container.replaceChildren();
     document.getElementById('bulk-update-form').requestSubmit();
-}
-
-function confirmBulkUpdate(form, total) {
-    const selectedCount = form.querySelectorAll('input[name="siswa_ids[]"]').length;
-    const message = selectedCount
-        ? 'Pindahkan ' + selectedCount + ' siswa terpilih ke penempatan tujuan?'
-        : 'Terapkan penempatan ke semua ' + total + ' siswa pada filter ini?';
-    return confirm(message);
 }
 
 function cetakPdfTerpilih() {

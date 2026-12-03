@@ -74,11 +74,10 @@
                             <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
                                 onclick="document.getElementById('md-edit-akun-{{ $p->id }}').showModal()">Edit</button>
                             @if($p->id !== Auth::id())
-                                <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" style="display:inline">
+                                <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" style="display:inline" data-confirm="Hapus akses akun {{ $p->username }}?" data-confirm-title="Hapus akses akun?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px"
-                                        onclick="return confirm('Hapus akses akun {{ $p->username }}?')">🗑 Hapus</button>
+                                    <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px">🗑 Hapus</button>
                                 </form>
                             @else
                                 <span class="bd" style="font-size:11px;background:#f1f5f9;color:var(--mu)">(Akun Anda)</span>
