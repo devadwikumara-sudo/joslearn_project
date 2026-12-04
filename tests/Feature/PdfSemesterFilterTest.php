@@ -207,6 +207,30 @@ class PdfSemesterFilterTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_single_student_pdf_uses_student_id_even_when_another_students_nisn_matches_it(): void
+    {
+        DB::table('siswa_biodata')->where('id', 1)->update(['nisn' => '2']);
+        DB::table('siswa_biodata')->insert([
+            'id' => 2,
+            'nama_lengkap' => 'Siswa Berdasarkan ID',
+            'nisn' => '9999999999',
+            'nomor_induk' => '2002',
+        ]);
+        $admin = Pengguna::query()->create([
+            'peran' => 'admin',
+            'username' => 'pdf-admin',
+            'password' => 'unused-password',
+            'aktif' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.data-siswa.pdf', 2));
+
+        $response->assertOk();
+        $items = $response->viewData('siswaItems');
+        $this->assertSame(2, $items[0]['siswa']->id);
+        $this->assertSame('Siswa Berdasarkan ID', $items[0]['siswa']->nama_lengkap);
+    }
+
     public function test_admin_can_render_single_and_batch_student_pdfs(): void
     {
         Storage::fake('local');

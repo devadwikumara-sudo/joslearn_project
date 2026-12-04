@@ -96,6 +96,7 @@ class W6GuruExperienceTest extends TestCase
             $table->id();
             $table->string('peran');
             $table->string('username')->unique();
+            $table->string('nama')->nullable();
             $table->string('email')->nullable();
             $table->string('password');
             $table->boolean('aktif')->default(true);
@@ -326,6 +327,20 @@ class W6GuruExperienceTest extends TestCase
         }
     }
 
+    public function test_teacher_without_running_academic_year_sees_warning_and_is_denied_input_routes(): void
+    {
+        $teacher = $this->createTeacher('Guru Tanpa Tahun Berjalan');
+        $this->assignSubject($teacher, 1, 1);
+        DB::table('sekolah_tahun_ajaran')->update(['sedang_berjalan' => false]);
+
+        $this->actingAs($teacher)
+            ->get(route('guru.beranda'))
+            ->assertOk()
+            ->assertSee('Belum ada tahun ajaran berjalan, hubungi admin.');
+
+        $this->get(route('guru.input-nilai-mapel'))->assertForbidden();
+    }
+
     public function test_teacher_activity_log_contains_only_the_authenticated_teachers_entries(): void
     {
         $teacher = $this->createTeacher('Guru Pemilik Log');
@@ -372,9 +387,14 @@ class W6GuruExperienceTest extends TestCase
             'id' => $teacher->guru_id,
             'nama' => 'Guru Sesudah',
         ]);
+        $this->assertDatabaseHas('akun_pengguna', [
+            'id' => $teacher->id,
+            'nama' => 'Guru Sesudah',
+        ]);
         $this->assertDatabaseHas('catatan_aktivitas', [
             'pengguna_id' => $teacher->id,
             'aksi' => 'ubah_nama_tampilan',
+            'keterangan' => 'Mengubah nama tampilan guru dari Guru Sebelum menjadi Guru Sesudah.',
         ]);
 
         $this->put(route('guru.setting.password'), [
