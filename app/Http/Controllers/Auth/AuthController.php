@@ -150,11 +150,15 @@ class AuthController extends Controller
     }
 
     /**
-     * Proses pendaftaran akun (guru atau admin). Akun langsung aktif tanpa OTP;
-     * OTP email hanya dipakai pada alur lupa kata sandi.
+     * Proses pendaftaran akun guru dan administrator tanpa mengubah alur OTP reset sandi.
      */
     public function daftar(Request $request)
     {
+        $emailInput = $request->input('email');
+        if (is_string($emailInput)) {
+            $request->merge(['email' => Str::lower(trim($emailInput))]);
+        }
+
         $identitasMaxLength = $request->input('peran') === 'guru' ? 30 : 50;
         $identitasRules = ['required', 'string', 'max:'.$identitasMaxLength];
         if ($request->input('peran') === 'admin') {
@@ -171,7 +175,6 @@ class AuthController extends Controller
             'nama.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Email resmi kedinasan/sekolah wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email ini sudah terdaftar pada sistem.',
             'identitas.required' => 'Nomor identitas (NIP / Username) wajib diisi.',
             'identitas.unique' => 'NIP / Username ini sudah terdaftar.',
             'password.required' => 'Kata sandi wajib diisi.',
@@ -180,6 +183,12 @@ class AuthController extends Controller
         ]);
 
         if ($request->peran === 'admin') {
+            $rateLimitKey = 'admin-registration-code:'.$request->ip();
+            if (RateLimiter::tooManyAttempts($rateLimitKey, 3)) {
+                abort(429, 'Terlalu banyak percobaan kode pendaftaran administrator. Coba lagi satu menit.');
+            }
+            RateLimiter::hit($rateLimitKey, 60);
+
             $kodeRahasia = config('auth.admin_registration_code');
             $kodeDiberikan = $request->input('admin_registration_code');
             $kodeCocok = is_string($kodeRahasia)
@@ -188,6 +197,16 @@ class AuthController extends Controller
                 && hash_equals($kodeRahasia, $kodeDiberikan);
 
             if (! $kodeCocok) {
+                CatatanAktivitas::create([
+                    'pengguna_id' => null,
+                    'peran' => 'guest',
+                    'aksi' => 'kode_pendaftaran_admin_salah',
+                    'keterangan' => 'Percobaan pendaftaran administrator menggunakan kode yang tidak valid.',
+                    'objek_tipe' => 'akun',
+                    'objek_id' => null,
+                    'alamat_ip' => $request->ip(),
+                ]);
+
                 $pesan = is_string($kodeRahasia) && $kodeRahasia !== ''
                     ? 'Kode pendaftaran administrator tidak valid.'
                     : 'Pendaftaran administrator belum tersedia karena kode rahasia belum dikonfigurasi.';
@@ -206,16 +225,8 @@ class AuthController extends Controller
                 $nip = trim($request->identitas);
                 $guru = GuruBiodata::where('nip', $nip)->lockForUpdate()->first();
                 if (! $guru) {
-                    if (Pengguna::query()->where('username', $nip)->exists()) {
-                        throw ValidationException::withMessages([
-                            'identitas' => 'NIP ini sudah memiliki akun.',
-                        ]);
-                    }
-
-                    $guru = GuruBiodata::query()->create([
-                        'nama' => trim($request->nama),
-                        'nip' => $nip,
-                        'email' => $email,
+                    throw ValidationException::withMessages([
+                        'identitas' => 'Data tidak ditemukan atau belum dapat didaftarkan. Hubungi admin sekolah.',
                     ]);
                 }
 
@@ -229,17 +240,14 @@ class AuthController extends Controller
                 }
 
                 $emailResmi = Str::lower(trim((string) $guru->email));
-                if ($emailResmi !== '' && filter_var($emailResmi, FILTER_VALIDATE_EMAIL) !== false) {
-                    if (! hash_equals($emailResmi, $email)) {
-                        throw ValidationException::withMessages([
-                            'email' => 'Email harus sesuai dengan email resmi yang tersimpan pada data guru.',
-                        ]);
-                    }
-
-                    $email = $emailResmi;
-                } else {
-                    $guru->email = $email;
-                    $guru->save();
+                if (
+                    $emailResmi === ''
+                    || filter_var($emailResmi, FILTER_VALIDATE_EMAIL) === false
+                    || ! hash_equals($emailResmi, $email)
+                ) {
+                    throw ValidationException::withMessages([
+                        'identitas' => 'Data tidak ditemukan atau belum dapat didaftarkan. Hubungi admin sekolah.',
+                    ]);
                 }
 
                 if (Pengguna::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
@@ -258,7 +266,7 @@ class AuthController extends Controller
                 'nama' => trim($request->nama),
                 'email' => $email,
                 'password' => Hash::make($request->password),
-                'aktif' => true,
+                'aktif' => $request->peran === 'admin',
                 'guru_id' => $guruId,
                 'wajib_ganti_password' => false,
                 'email_diverifikasi_at' => null,
@@ -285,7 +293,7 @@ class AuthController extends Controller
             'success',
             $pengguna->peran === 'admin'
                 ? 'Pendaftaran berhasil. Akun administrator sudah aktif dan dapat digunakan untuk login.'
-                : 'Pendaftaran berhasil. Akun Anda sudah aktif dan dapat digunakan untuk login. Administrator akan mengatur penugasan Anda.'
+                : 'Pendaftaran berhasil. Menunggu persetujuan admin.'
         );
     }
 

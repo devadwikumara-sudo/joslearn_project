@@ -108,6 +108,38 @@ class WebAuthOtpTest extends TestCase
             ]);
 
         $this->assertDatabaseMissing('akun_pengguna', ['username' => 'admin-no-code']);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'aksi' => 'kode_pendaftaran_admin_salah',
+            'alamat_ip' => '127.0.0.1',
+        ]);
+    }
+
+    public function test_admin_registration_code_is_limited_to_three_attempts_per_minute_per_ip(): void
+    {
+        config(['auth.admin_registration_code' => 'dummy-admin-code']);
+        Mail::shouldReceive('raw')->never();
+
+        $input = [
+            'nama' => 'Admin Contoh',
+            'email' => 'admin-rate@example.test',
+            'identitas' => 'admin-rate',
+            'peran' => 'admin',
+            'admin_registration_code' => 'kode-salah',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ];
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->from(route('daftar'))->post(route('daftar.post'), $input)
+                ->assertRedirect(route('daftar'));
+        }
+
+        $this->post(route('daftar.post'), $input)->assertTooManyRequests();
+
+        $this->assertSame(3, DB::table('catatan_aktivitas')
+            ->where('aksi', 'kode_pendaftaran_admin_salah')
+            ->count());
+        $this->assertDatabaseMissing('akun_pengguna', ['username' => 'admin-rate']);
     }
 
     public function test_sixth_failed_web_login_attempt_is_blocked_with_generic_error(): void
@@ -178,29 +210,38 @@ class WebAuthOtpTest extends TestCase
             ->assertRedirect(route('buat-kata-sandi-baru'));
     }
 
-    public function test_teacher_registration_links_existing_biodata_without_creating_another(): void
+    public function test_teacher_registration_links_existing_biodata_and_waits_for_admin_activation(): void
     {
         $guru = $this->buatBiodataGuru('1987654321', 'Guru Terdaftar', 'guru@example.test');
         Mail::shouldReceive('raw')->never();
 
         $this->post(route('daftar.post'), [
             'nama' => 'Nama dari Form',
-            'email' => 'guru@example.test',
+            'email' => ' GURU@EXAMPLE.TEST ',
             'identitas' => $guru->nip,
             'peran' => 'guru',
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ])->assertRedirect(route('login'))
-            ->assertSessionHas('success');
+            ->assertSessionHas('success', 'Pendaftaran berhasil. Menunggu persetujuan admin.');
 
         $akun = Pengguna::where('username', $guru->nip)->firstOrFail();
         $this->assertSame($guru->id, $akun->guru_id);
         $this->assertSame('Nama dari Form', $akun->nama);
         $this->assertSame($guru->nip, $akun->username);
-        $this->assertTrue($akun->aktif);
+        $this->assertFalse($akun->aktif);
         $this->assertSame(1, GuruBiodata::count());
         $this->assertSame('Guru Terdaftar', $guru->fresh()->nama);
         $this->assertSame(0, DB::table('akun_kode_otp')->count());
+
+        $this->from(route('login'))->post(route('login.post'), [
+            'username' => $guru->nip,
+            'password' => 'Password123',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'username' => 'Akun Anda dinonaktifkan. Silakan hubungi administrator sekolah.',
+            ]);
+        $this->assertGuest();
     }
 
     public function test_teacher_registration_rejects_an_email_different_from_official_biodata(): void
@@ -218,19 +259,19 @@ class WebAuthOtpTest extends TestCase
         ])
             ->assertRedirect(route('daftar'))
             ->assertSessionHasErrors([
-                'email' => 'Email harus sesuai dengan email resmi yang tersimpan pada data guru.',
+                'identitas' => 'Data tidak ditemukan atau belum dapat didaftarkan. Hubungi admin sekolah.',
             ]);
 
         $this->assertDatabaseMissing('akun_pengguna', ['username' => $guru->nip]);
         $this->assertSame(0, DB::table('akun_kode_otp')->count());
     }
 
-    public function test_teacher_registration_fills_an_email_missing_from_existing_biodata(): void
+    public function test_teacher_registration_rejects_biodata_without_an_official_email(): void
     {
         $guru = $this->buatBiodataGuru('1987654321', 'Guru Tanpa Email');
         Mail::shouldReceive('raw')->never();
 
-        $this->post(route('daftar.post'), [
+        $this->from(route('daftar'))->post(route('daftar.post'), [
             'nama' => 'Guru Tanpa Email',
             'email' => 'guru-baru@example.test',
             'identitas' => $guru->nip,
@@ -238,27 +279,24 @@ class WebAuthOtpTest extends TestCase
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ])
-            ->assertRedirect(route('login'))
-            ->assertSessionHas('success');
+            ->assertRedirect(route('daftar'))
+            ->assertSessionHasErrors([
+                'identitas' => 'Data tidak ditemukan atau belum dapat didaftarkan. Hubungi admin sekolah.',
+            ]);
 
         $this->assertDatabaseHas('guru_biodata', [
             'id' => $guru->id,
-            'email' => 'guru-baru@example.test',
+            'email' => null,
         ]);
-        $this->assertDatabaseHas('akun_pengguna', [
-            'username' => $guru->nip,
-            'email' => 'guru-baru@example.test',
-            'guru_id' => $guru->id,
-            'aktif' => true,
-        ]);
+        $this->assertDatabaseMissing('akun_pengguna', ['username' => $guru->nip]);
         $this->assertSame(0, DB::table('akun_kode_otp')->count());
     }
 
-    public function test_teacher_registration_creates_a_biodata_and_account_for_a_new_nip(): void
+    public function test_teacher_registration_rejects_a_nip_without_registered_biodata(): void
     {
         Mail::shouldReceive('raw')->never();
 
-        $this->post(route('daftar.post'), [
+        $this->from(route('daftar'))->post(route('daftar.post'), [
             'nama' => 'Guru Baru',
             'email' => 'guru-baru@example.test',
             'identitas' => '1112223334',
@@ -266,28 +304,14 @@ class WebAuthOtpTest extends TestCase
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ])
-            ->assertRedirect(route('login'))
-            ->assertSessionHas('success');
+            ->assertRedirect(route('daftar'))
+            ->assertSessionHasErrors([
+                'identitas' => 'Data tidak ditemukan atau belum dapat didaftarkan. Hubungi admin sekolah.',
+            ]);
 
-        $guru = GuruBiodata::query()->where('nip', '1112223334')->firstOrFail();
-        $akun = Pengguna::query()->where('username', '1112223334')->firstOrFail();
-
-        $this->assertSame('Guru Baru', $guru->nama);
-        $this->assertSame('guru-baru@example.test', $guru->email);
-        $this->assertSame($guru->id, $akun->guru_id);
-        $this->assertSame('1112223334', $akun->username);
-        $this->assertTrue($akun->aktif);
+        $this->assertSame(0, GuruBiodata::count());
+        $this->assertDatabaseMissing('akun_pengguna', ['username' => '1112223334']);
         $this->assertSame(0, DB::table('akun_kode_otp')->count());
-        $this->assertDatabaseHas('catatan_aktivitas', [
-            'pengguna_id' => $akun->id,
-            'aksi' => 'daftar_guru_mandiri',
-        ]);
-
-        $this->from(route('login'))->post(route('login.post'), [
-            'username' => '1112223334',
-            'password' => 'Password123',
-        ])->assertRedirect(route('guru.beranda'));
-        $this->assertAuthenticatedAs($akun);
     }
 
     public function test_admin_can_disable_a_teacher_account_and_prevent_login(): void
@@ -318,7 +342,7 @@ class WebAuthOtpTest extends TestCase
         ]);
         $this->assertDatabaseHas('catatan_aktivitas', [
             'aksi' => 'ubah_profil_akun',
-            'keterangan' => 'Memperbarui nama dan email akun 1987654321. Status akun guru menjadi nonaktif.',
+            'keterangan' => 'Memperbarui profil akun 1987654321. Username: 1987654321 → 1987654321. Email: gu****@example.test → gu****@example.test. Status akun guru menjadi nonaktif.',
         ]);
 
         $this->post(route('logout'))->assertRedirect(route('login'));
