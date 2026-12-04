@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-class WebAuthOtpTest extends TestCase
+class WebAuthTest extends TestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
 
-        Schema::dropIfExists('akun_kode_otp');
+        Schema::dropIfExists('sessions');
         Schema::dropIfExists('catatan_aktivitas');
         Schema::dropIfExists('akun_pengguna');
         Schema::dropIfExists('guru_biodata');
@@ -46,16 +46,6 @@ class WebAuthOtpTest extends TestCase
             $table->rememberToken();
             $table->timestamps();
         });
-        Schema::create('akun_kode_otp', function (Blueprint $table): void {
-            $table->id();
-            $table->string('email', 120);
-            $table->string('tujuan');
-            $table->string('kode_hash');
-            $table->unsignedTinyInteger('percobaan')->default(0);
-            $table->timestamp('berlaku_sampai');
-            $table->timestamp('dipakai_at')->nullable();
-            $table->timestamp('created_at')->nullable();
-        });
         Schema::create('catatan_aktivitas', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('pengguna_id')->nullable();
@@ -69,7 +59,7 @@ class WebAuthOtpTest extends TestCase
         });
     }
 
-    public function test_admin_registration_activates_the_account_without_sending_otp(): void
+    public function test_admin_registration_activates_the_account_and_logs_it(): void
     {
         config(['auth.admin_registration_code' => 'dummy-admin-code']);
         Mail::shouldReceive('raw')->never();
@@ -86,7 +76,6 @@ class WebAuthOtpTest extends TestCase
 
         $pengguna = Pengguna::where('email', 'admin@example.test')->firstOrFail();
         $this->assertTrue($pengguna->aktif);
-        $this->assertSame(0, DB::table('akun_kode_otp')->count());
         $this->assertSame('daftar_admin_mandiri', DB::table('catatan_aktivitas')->value('aksi'));
     }
 
@@ -142,7 +131,7 @@ class WebAuthOtpTest extends TestCase
         $this->assertDatabaseMissing('akun_pengguna', ['username' => 'admin-rate']);
     }
 
-    public function test_sixth_failed_web_login_attempt_is_blocked_with_generic_error(): void
+    public function test_locked_web_login_displays_a_distinct_message_and_retry_delay(): void
     {
         $pengguna = $this->buatAkunReset();
 
@@ -153,29 +142,31 @@ class WebAuthOtpTest extends TestCase
             ])
                 ->assertRedirect(route('login'))
                 ->assertSessionHasErrors([
-                    'username' => 'Username atau kata sandi salah',
+                    'username' => 'Username, NIP, email, atau kata sandi salah.',
                 ]);
         }
 
-        $this->from(route('login'))->post(route('login.post'), [
+        $response = $this->from(route('login'))->post(route('login.post'), [
             'username' => $pengguna->username,
             'password' => 'PasswordLama123',
         ])
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors([
-                'username' => 'Username atau kata sandi salah',
-            ]);
+            ->assertSessionHasErrors('username');
 
+        $this->assertMatchesRegularExpression(
+            '/^Terlalu banyak percobaan masuk\. Coba lagi dalam \d+ detik\.$/',
+            $response->getSession()->get('errors')->getBag('default')->first('username')
+        );
         $this->assertGuest();
     }
 
-    public function test_web_login_accepts_username_name_and_email(): void
+    public function test_web_login_accepts_username_and_email_but_not_name(): void
     {
         $pengguna = $this->buatAkunReset();
         $pengguna->nama = 'Admin Uji';
         $pengguna->save();
 
-        foreach ([$pengguna->username, $pengguna->nama, $pengguna->email] as $identitas) {
+        foreach ([$pengguna->username, $pengguna->email] as $identitas) {
             $this->post(route('login.post'), [
                 'username' => $identitas,
                 'password' => 'PasswordLama123',
@@ -183,6 +174,16 @@ class WebAuthOtpTest extends TestCase
 
             $this->post(route('logout'))->assertRedirect(route('login'));
         }
+
+        $this->from(route('login'))->post(route('login.post'), [
+            'username' => $pengguna->nama,
+            'password' => 'PasswordLama123',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'username' => 'Username, NIP, email, atau kata sandi salah.',
+            ]);
+
+        $this->assertGuest();
     }
 
     public function test_inactive_admin_is_rejected_from_admin_routes(): void
@@ -207,7 +208,7 @@ class WebAuthOtpTest extends TestCase
 
         $this->actingAs($pengguna)
             ->get(route('admin.dashboard'))
-            ->assertRedirect(route('buat-kata-sandi-baru'));
+            ->assertRedirect(route('ganti-password'));
     }
 
     public function test_teacher_registration_links_existing_biodata_and_waits_for_admin_activation(): void
@@ -232,7 +233,6 @@ class WebAuthOtpTest extends TestCase
         $this->assertFalse($akun->aktif);
         $this->assertSame(1, GuruBiodata::count());
         $this->assertSame('Guru Terdaftar', $guru->fresh()->nama);
-        $this->assertSame(0, DB::table('akun_kode_otp')->count());
 
         $this->from(route('login'))->post(route('login.post'), [
             'username' => $guru->nip,
@@ -263,7 +263,6 @@ class WebAuthOtpTest extends TestCase
             ]);
 
         $this->assertDatabaseMissing('akun_pengguna', ['username' => $guru->nip]);
-        $this->assertSame(0, DB::table('akun_kode_otp')->count());
     }
 
     public function test_teacher_registration_rejects_biodata_without_an_official_email(): void
@@ -289,7 +288,6 @@ class WebAuthOtpTest extends TestCase
             'email' => null,
         ]);
         $this->assertDatabaseMissing('akun_pengguna', ['username' => $guru->nip]);
-        $this->assertSame(0, DB::table('akun_kode_otp')->count());
     }
 
     public function test_teacher_registration_rejects_a_nip_without_registered_biodata(): void
@@ -311,7 +309,6 @@ class WebAuthOtpTest extends TestCase
 
         $this->assertSame(0, GuruBiodata::count());
         $this->assertDatabaseMissing('akun_pengguna', ['username' => '1112223334']);
-        $this->assertSame(0, DB::table('akun_kode_otp')->count());
     }
 
     public function test_admin_can_disable_a_teacher_account_and_prevent_login(): void
@@ -470,146 +467,166 @@ class WebAuthOtpTest extends TestCase
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
 
-    public function test_wrong_code_is_rejected_and_sixth_attempt_is_blocked(): void
+    public function test_verification_endpoints_are_removed(): void
     {
-        $pengguna = $this->buatAkunReset();
-        $this->buatOtp($pengguna->email);
-        $sesi = ['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id];
-
-        for ($percobaan = 1; $percobaan <= 5; $percobaan++) {
-            $this->withSession($sesi)
-                ->post(route('verifikasi-akun.post'), ['kode' => '000000'])
-                ->assertSessionHasErrors(['kode' => 'Kode verifikasi salah.']);
-        }
-
-        $this->withSession($sesi)
-            ->post(route('verifikasi-akun.post'), ['kode' => '000000'])
-            ->assertSessionHasErrors(['kode' => 'Terlalu banyak percobaan. Silakan kirim ulang kode baru.']);
-
-        $this->assertSame(5, DB::table('akun_kode_otp')->value('percobaan'));
+        $this->get('/verifikasi-akun')->assertNotFound();
+        $this->post('/verifikasi-akun', ['kode' => '123456'])->assertNotFound();
+        $this->post('/verifikasi-akun/kirim-ulang')->assertNotFound();
     }
 
-    public function test_password_reset_request_sends_a_hashed_otp_to_the_account_email(): void
+    public function test_reset_password_page_does_not_request_or_disclose_account_identity(): void
     {
-        $pengguna = $this->buatAkunReset();
-        $isiEmail = null;
-        Mail::shouldReceive('raw')
-            ->once()
-            ->withArgs(function (string $message, callable $callback) use (&$isiEmail, $pengguna): bool {
-                $isiEmail = $message;
-                $mail = \Mockery::mock(Message::class);
-                $mail->shouldReceive('to')->once()->with($pengguna->email)->andReturnSelf();
-                $mail->shouldReceive('subject')->once()->with('Kode Verifikasi JosBook')->andReturnSelf();
-                $callback($mail);
-
-                return true;
-            });
-
-        $this->post(route('reset-sandi.post'), ['email' => $pengguna->username])
-            ->assertRedirect(route('verifikasi-akun'));
-
-        $otp = DB::table('akun_kode_otp')->where('email', $pengguna->email)->first();
-        $this->assertSame('lupa_password', $otp->tujuan);
-        preg_match('/Anda: (\d{6})/', (string) $isiEmail, $cocok);
-        $this->assertCount(2, $cocok);
-        $this->assertTrue(Hash::check($cocok[1], $otp->kode_hash));
+        $this->get(route('reset-sandi'))
+            ->assertOk()
+            ->assertSee('Hubungi admin sekolah untuk reset kata sandi.')
+            ->assertDontSee('name="email"', false);
     }
 
-    public function test_expired_code_is_rejected(): void
+    public function test_password_change_is_rejected_without_an_authenticated_user(): void
     {
-        $pengguna = $this->buatAkunReset();
-        $this->buatOtp($pengguna->email, '123456', now()->subSecond());
+        $this->get(route('ganti-password'))->assertRedirect(route('login'));
+        $this->post(route('ganti-password.update'), [
+            'current_password' => 'PasswordLama123',
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ])->assertRedirect(route('login'));
 
-        $this->withSession(['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id])
-            ->post(route('verifikasi-akun.post'), ['kode' => '123456'])
-            ->assertSessionHasErrors(['kode' => 'Kode verifikasi tidak valid atau sudah kedaluwarsa. Kirim ulang kode baru.']);
-
-        $this->assertNull($pengguna->fresh()->email_diverifikasi_at);
+        $this->assertSame(0, Pengguna::count());
     }
 
-    public function test_password_reset_page_and_submission_require_a_verified_otp(): void
+    public function test_password_change_rejects_reusing_the_current_password(): void
     {
         $pengguna = $this->buatAkunReset();
         $passwordLama = $pengguna->password;
-        $sesi = ['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id];
+        $rememberTokenLama = $pengguna->getRememberToken();
 
-        $this->withSession($sesi)
-            ->get(route('buat-kata-sandi-baru'))
-            ->assertRedirect(route('reset-sandi'));
-
-        $this->withSession($sesi)
-            ->post(route('buat-kata-sandi-baru.post'), [
-                'password' => 'PasswordBaru123',
-                'password_confirmation' => 'PasswordBaru123',
+        $this->actingAs($pengguna)
+            ->from(route('ganti-password'))
+            ->post(route('ganti-password.update'), [
+                'current_password' => 'PasswordLama123',
+                'password' => 'PasswordLama123',
+                'password_confirmation' => 'PasswordLama123',
             ])
-            ->assertRedirect(route('reset-sandi'));
+            ->assertRedirect(route('ganti-password'))
+            ->assertSessionHasErrors([
+                'password' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+            ]);
 
         $this->assertSame($passwordLama, $pengguna->fresh()->password);
+        $this->assertSame($rememberTokenLama, $pengguna->fresh()->getRememberToken());
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
 
-    public function test_valid_reset_otp_allows_password_change_once(): void
+    public function test_password_change_updates_credentials_rotates_session_and_closes_other_database_sessions(): void
     {
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+
         $pengguna = $this->buatAkunReset();
-        $this->buatOtp($pengguna->email);
-        $sesi = ['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id];
+        $pengguna->forceFill([
+            'wajib_ganti_password' => true,
+            'remember_token' => 'remember-token-lama',
+        ])->save();
+        $akunLain = Pengguna::create([
+            'peran' => 'admin',
+            'username' => 'admin-lain',
+            'email' => 'admin-lain@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+        ]);
+        foreach ([
+            ['id' => 'sesi-lama-1', 'user_id' => $pengguna->id],
+            ['id' => 'sesi-lama-2', 'user_id' => $pengguna->id],
+            ['id' => 'sesi-akun-lain', 'user_id' => $akunLain->id],
+        ] as $sesi) {
+            DB::table('sessions')->insert($sesi + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
 
-        $this->withSession($sesi)
-            ->post(route('verifikasi-akun.post'), ['kode' => '123456'])
-            ->assertRedirect(route('buat-kata-sandi-baru'));
-        $this->assertNotNull(DB::table('akun_kode_otp')->value('dipakai_at'));
+        $this->actingAs($pengguna)
+            ->get(route('ganti-password'))
+            ->assertOk();
+        $sessionIdLama = $this->app['session.store']->getId();
 
-        $this->get(route('buat-kata-sandi-baru'))->assertOk();
-        $this->post(route('buat-kata-sandi-baru.post'), [
+        $response = $this->post(route('ganti-password.update'), [
+            'current_password' => 'PasswordLama123',
             'password' => 'PasswordBaru123',
             'password_confirmation' => 'PasswordBaru123',
-        ])->assertRedirect(route('selesai-kata-sandi'));
+        ])->assertRedirect(route('admin.dashboard'));
 
-        $this->assertTrue(Hash::check('PasswordBaru123', $pengguna->fresh()->password));
-        $this->assertSame('reset_password', DB::table('catatan_aktivitas')->value('aksi'));
-        $this->assertNull(session('auth_reset_verified'));
-        $this->get(route('buat-kata-sandi-baru'))->assertRedirect(route('reset-sandi'));
+        $pengguna->refresh();
+        $this->assertTrue(Hash::check('PasswordBaru123', $pengguna->password));
+        $this->assertFalse($pengguna->wajib_ganti_password);
+        $this->assertNotSame('remember-token-lama', $pengguna->getRememberToken());
+        $this->assertNotSame($sessionIdLama, $response->getSession()->getId());
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $pengguna->id)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'sesi-akun-lain', 'user_id' => $akunLain->id]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'aksi' => 'ubah_password',
+            'objek_id' => $pengguna->id,
+        ]);
+        $this->assertAuthenticatedAs($pengguna);
     }
 
-    public function test_resend_is_rejected_before_forty_five_seconds(): void
+    public function test_legacy_password_routes_redirect_to_the_session_password_flow(): void
+    {
+        $this->actingAs($this->buatAkunReset())
+            ->get(route('buat-kata-sandi-baru'))
+            ->assertRedirect(route('ganti-password'));
+
+        $this->get(route('selesai-kata-sandi'))
+            ->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_inactive_account_cannot_create_a_login_session(): void
     {
         $pengguna = $this->buatAkunReset();
-        $this->buatOtp($pengguna->email);
+        $pengguna->forceFill(['aktif' => false])->save();
 
-        $this->withSession(['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id])
-            ->post(route('verifikasi-akun.kirim-ulang'))
-            ->assertSessionHasErrors(['kode']);
+        $this->from(route('login'))->post(route('login.post'), [
+            'username' => $pengguna->username,
+            'password' => 'PasswordLama123',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'username' => 'Akun Anda dinonaktifkan. Silakan hubungi administrator sekolah.',
+            ]);
 
-        $this->assertSame(1, DB::table('akun_kode_otp')->where('email', $pengguna->email)->count());
+        $this->assertGuest();
     }
 
-    public function test_web_otp_verification_is_rate_limited_per_ip(): void
+    public function test_web_login_is_limited_to_twenty_attempts_per_ip_per_minute(): void
     {
-        $pengguna = $this->buatAkunReset();
-        $sesi = ['auth_flow' => 'reset', 'auth_user_id' => $pengguna->id];
-        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.31']);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.41']);
 
-        for ($percobaan = 1; $percobaan <= 6; $percobaan++) {
-            $this->withSession($sesi)
-                ->post(route('verifikasi-akun.post'), ['kode' => 'bukan-kode'])
-                ->assertSessionHasErrors(['kode']);
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            $this->post(route('login.post'), [
+                'username' => 'unknown-'.$attempt,
+                'password' => 'password-salah',
+            ]);
         }
 
-        $this->withSession($sesi)
-            ->post(route('verifikasi-akun.post'), ['kode' => 'bukan-kode'])
-            ->assertStatus(429);
-    }
+        $response = $this->from(route('login'))->post(route('login.post'), [
+            'username' => 'unknown-21',
+            'password' => 'password-salah',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors('username');
 
-    public function test_mobile_forgot_password_is_rate_limited_per_ip(): void
-    {
-        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.32']);
-
-        for ($percobaan = 1; $percobaan <= 3; $percobaan++) {
-            $this->postJson('/api/v1/lupa-password', [])
-                ->assertStatus(422);
-        }
-
-        $this->postJson('/api/v1/lupa-password', [])
-            ->assertStatus(429);
+        $this->assertMatchesRegularExpression(
+            '/^Terlalu banyak percobaan masuk\. Coba lagi dalam \d+ detik\.$/',
+            $response->getSession()->get('errors')->getBag('default')->first('username')
+        );
+        $this->assertGuest();
     }
 
     private function buatAkunReset(): Pengguna
@@ -630,19 +647,6 @@ class WebAuthOtpTest extends TestCase
             'nip' => $nip,
             'email' => $email,
             'status_kepegawaian' => 'Guru',
-        ]);
-    }
-
-    private function buatOtp(string $email, string $kode = '123456', mixed $berlakuSampai = null): void
-    {
-        DB::table('akun_kode_otp')->insert([
-            'email' => $email,
-            'tujuan' => 'lupa_password',
-            'kode_hash' => Hash::make($kode),
-            'percobaan' => 0,
-            'berlaku_sampai' => $berlakuSampai ?? now()->addMinutes(10),
-            'dipakai_at' => null,
-            'created_at' => now(),
         ]);
     }
 }
