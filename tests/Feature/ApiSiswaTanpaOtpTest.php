@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Auth\AkunSiswa;
+use App\Services\ResetSandiSiswaService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
@@ -236,7 +237,7 @@ class ApiSiswaTanpaOtpTest extends TestCase
         $this->get('/siswa/reset-sandi?token=token-palsu')->assertStatus(410);
 
         $nonaktif = $this->buatAkun('1234567891', $this->buatSiswa('Siswa Dua', '1234567891'), false);
-        $token = app(\App\Services\ResetSandiSiswaService::class)->buatToken($nonaktif);
+        $token = app(ResetSandiSiswaService::class)->buatToken($nonaktif);
 
         $this->get('/siswa/reset-sandi?token='.urlencode($token))->assertStatus(410);
         $this->post('/siswa/reset-sandi', [
@@ -250,7 +251,7 @@ class ApiSiswaTanpaOtpTest extends TestCase
     public function test_reset_form_validates_password_confirmation(): void
     {
         $akun = $this->buatAkun('1234567890', $this->buatSiswa('Siswa Satu', '1234567890'), true);
-        $token = app(\App\Services\ResetSandiSiswaService::class)->buatToken($akun);
+        $token = app(ResetSandiSiswaService::class)->buatToken($akun);
 
         $this->post('/siswa/reset-sandi', [
             'token' => $token,
@@ -266,6 +267,17 @@ class ApiSiswaTanpaOtpTest extends TestCase
         foreach (['verifikasi-otp', 'kirim-ulang-otp', 'reset-password'] as $jalur) {
             $this->postJson('/api/v1/'.$jalur, [])->assertNotFound();
         }
+    }
+
+    public function test_mobile_forgot_password_is_rate_limited_per_ip(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.32']);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $this->postJson('/api/v1/lupa-password', [])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/v1/lupa-password', [])->assertTooManyRequests();
     }
 
     /**
