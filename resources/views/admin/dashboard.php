@@ -68,7 +68,7 @@
     <div class="dashboard-hero-content">
         <div class="dashboard-hero-pill">
             <span class="dashboard-hero-pulse"></span>
-            <span>Tahun Ajaran {{ $taAktif ?? '2024/2025' }}</span>
+            <span>Tahun Ajaran {{ $taAktif }}</span>
         </div>
         <h2 class="dashboard-hero-title" style="color:#ffffff !important;font-size:32px !important;font-weight:900 !important;text-shadow:0 2px 14px rgba(0,0,0,0.4),0 1px 3px rgba(0,0,0,0.3) !important;margin:0 0 6px 0 !important;line-height:1.2 !important">Dashboard Akademik</h2>
         <p class="dashboard-hero-subtitle" style="color:#e0f2fe !important;font-size:13.5px !important;font-weight:700 !important;letter-spacing:0.5px !important;text-transform:uppercase !important;margin:0 0 10px 0 !important;text-shadow:0 1px 4px rgba(0,0,0,0.3) !important">SMA Negeri 1 Rejoso — Sistem Informasi Pendataan Siswa</p>
@@ -80,6 +80,12 @@
         </div>
     </div>
 </div>
+
+@unless($adaTahunAjaranBerjalan)
+    <div class="note" style="margin-bottom:18px">
+        ⚠️ Belum ada tahun ajaran berjalan. Periksa pengaturan tahun ajaran.
+    </div>
+@endunless
 
 {{-- 4 Primary Metric Cards (Cohesive, High-Impact Top Row) --}}
 <div class="dashboard-stats-grid">

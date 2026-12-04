@@ -41,11 +41,9 @@ class PdfCetakController extends Controller
     /**
      * Cetak dokumen PDF satu siswa (Register, Nilai, Hadir, Ekskul, Kenaikan).
      */
-    public function single(Request $request, int|string $id, AksesGuru $aksesGuru): View
+    public function single(Request $request, int $id, AksesGuru $aksesGuru): View
     {
-        $siswa = SiswaBiodata::where('id', $id)
-            ->orWhere('nisn', $id)
-            ->firstOrFail();
+        $siswa = SiswaBiodata::query()->findOrFail($id);
 
         $this->authorizeTeacherStudents($request, [$siswa->id], $aksesGuru);
 

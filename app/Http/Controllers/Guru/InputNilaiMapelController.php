@@ -28,7 +28,10 @@ class InputNilaiMapelController extends Controller
         $mapelList = collect();
         $mapelTerpilih = null;
         $siswa = collect();
-        $semester = $request->query('semester', 'Ganjil');
+        $semesterBerjalan = DB::table('sekolah_pengaturan')
+            ->where('kunci', 'semester_berjalan')
+            ->value('isi');
+        $semester = $request->query('semester', $semesterBerjalan ?: 'Ganjil');
 
         abort_unless(in_array($semester, ['Ganjil', 'Genap'], true), 422, 'Semester tidak valid.');
 
@@ -111,6 +114,20 @@ class InputNilaiMapelController extends Controller
         );
         $tahunAjaranId = (int) $tahunAjaran->id;
 
+        $semesterBerjalan = DB::table('sekolah_pengaturan')
+            ->where('kunci', 'semester_berjalan')
+            ->value('isi');
+        abort_unless(
+            in_array($semesterBerjalan, ['Ganjil', 'Genap'], true),
+            403,
+            'Semester berjalan belum diatur oleh admin.'
+        );
+        abort_unless(
+            $data['semester'] === $semesterBerjalan,
+            403,
+            'Guru hanya dapat mengisi nilai pada semester berjalan.'
+        );
+
         $riwayatSiswa = SiswaRiwayatKelas::query()
             ->where('tahun_ajaran_id', $tahunAjaranId)
             ->where('kelas_id', $kelas->id)
@@ -132,8 +149,15 @@ class InputNilaiMapelController extends Controller
 
         DB::transaction(function () use ($nilaiInput, $riwayatSiswa, $data, $kelas, $mapel, $pengguna, $request): void {
             $jumlahDisimpan = 0;
+            $jumlahDihapus = 0;
             foreach ($nilaiInput as $riwayatId => $nilai) {
                 if ($nilai === null || $nilai === '') {
+                    $jumlahDihapus += SiswaNilai::query()
+                        ->where('riwayat_kelas_id', $riwayatSiswa->get($riwayatId)->id)
+                        ->where('semester', $data['semester'])
+                        ->where('mapel_id', $mapel->id)
+                        ->delete();
+
                     continue;
                 }
 
@@ -152,7 +176,7 @@ class InputNilaiMapelController extends Controller
                 'pengguna_id' => $pengguna->id,
                 'peran' => $pengguna->peran,
                 'aksi' => 'input_nilai_mapel',
-                'keterangan' => "Menyimpan {$jumlahDisimpan} nilai {$mapel->nama} kelas {$kelas->nama} semester {$data['semester']}.",
+                'keterangan' => "Menyimpan {$jumlahDisimpan} dan menghapus {$jumlahDihapus} nilai {$mapel->nama} kelas {$kelas->nama} semester {$data['semester']}.",
                 'objek_tipe' => 'kelas',
                 'objek_id' => $kelas->id,
                 'alamat_ip' => $request->ip(),

@@ -9,6 +9,8 @@ use App\Models\SekolahKelas;
 use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -16,49 +18,37 @@ class DashboardAdminController extends Controller
 {
     public function index(): View
     {
-        // 1. Tahun Ajaran Berjalan
-        $taAktifObj = SekolahTahunAjaran::where('sedang_berjalan', 1)->first()
-            ?? SekolahTahunAjaran::latest('id')->first();
-        $taAktif = $taAktifObj ? $taAktifObj->nama : '2024/2025';
+        $taAktifObj = SekolahTahunAjaran::query()
+            ->where('sedang_berjalan', true)
+            ->first()
+            ?? SekolahTahunAjaran::query()->latest('id')->first();
+        $taAktif = $taAktifObj?->nama ?? 'Belum ada tahun ajaran';
+        $tahunAjaranId = (int) ($taAktifObj?->id ?? 0);
+        $adaTahunAjaranBerjalan = (bool) ($taAktifObj?->sedang_berjalan ?? false);
 
-        // 2. Query Siswa Aktif pada Tahun Ajaran Ini
-        $riwayatQuery = SiswaRiwayatKelas::whereNull('deleted_at')
-            ->where('tahun_ajaran_id', $taAktifObj?->id ?? 0);
-        $siswaAktifIds = SiswaBiodata::aktif()
-            ->whereHas('riwayatKelas', function ($query) use ($taAktifObj): void {
-                $query->where('tahun_ajaran_id', $taAktifObj?->id ?? 0)
+        $activeStudentIdsQuery = SiswaBiodata::query()
+            ->aktif($tahunAjaranId)
+            ->whereHas('riwayatKelas', function (Builder $query) use ($tahunAjaranId): void {
+                $query->where('tahun_ajaran_id', $tahunAjaranId)
                     ->where('status', 'Aktif');
             })
-            ->pluck('id')
-            ->all();
-        $totalSiswaAktif = count($siswaAktifIds);
-        $riwayatAktifQuery = (clone $riwayatQuery)
+            ->select('siswa_biodata.id');
+
+        $latestHistoryIdsQuery = DB::table('siswa_riwayat_kelas')
+            ->selectRaw('MAX(id) AS latest_id')
+            ->where('tahun_ajaran_id', $tahunAjaranId)
             ->where('status', 'Aktif')
-            ->whereIn('siswa_id', $siswaAktifIds);
+            ->whereNull('deleted_at')
+            ->groupBy('siswa_id');
 
-        // 3. Guru & Alumni & Sampah
-        $totalGuru = GuruBiodata::count();
-        $totalAlumni = SiswaBiodata::graduated()->count();
-        $totalSampah = DB::table('siswa_biodata')->whereNotNull('deleted_at')->count()
-            + DB::table('guru_biodata')->whereNotNull('deleted_at')->count();
+        $latestActiveHistoriesQuery = DB::table('siswa_riwayat_kelas AS riwayat')
+            ->joinSub($latestHistoryIdsQuery, 'latest_history', function (JoinClause $join): void {
+                $join->on('latest_history.latest_id', '=', 'riwayat.id');
+            })
+            ->joinSub($activeStudentIdsQuery, 'active_students', function (JoinClause $join): void {
+                $join->on('active_students.id', '=', 'riwayat.siswa_id');
+            });
 
-        // 4. Gender Siswa Aktif
-        $siswaAktifList = SiswaBiodata::whereIn('id', $siswaAktifIds)->get();
-        $totalLaki = $siswaAktifList->filter(function ($s) {
-            $jk = strtoupper(trim($s->jenis_kelamin ?? ''));
-
-            return $jk === 'L' || str_starts_with($jk, 'LAKI');
-        })->count();
-        $totalPerempuan = $siswaAktifList->filter(function ($s) {
-            $jk = strtoupper(trim($s->jenis_kelamin ?? ''));
-
-            return $jk === 'P' || str_starts_with($jk, 'PEREMPUAN');
-        })->count();
-
-        // 5. Mutasi (Pindah / Keluar / Meninggal) pada TA ini
-        $totalMutasi = (clone $riwayatQuery)->whereIn('status', ['Pindah keluar', 'Keluar', 'Pindah', 'Meninggal dunia'])->count();
-
-        // 6. Kelengkapan Data Siswa Aktif
         $requiredCols = [
             'nisn' => 'NISN',
             'nomor_induk' => 'NIS',
@@ -72,114 +62,133 @@ class DashboardAdminController extends Controller
             'alamat_jalan' => 'Alamat',
             'nomor_telepon' => 'No. HP',
         ];
+        $genderExpression = "UPPER(TRIM(COALESCE(siswa.jenis_kelamin, '')))";
+        $missingExpressions = [];
+        foreach (array_keys($requiredCols) as $column) {
+            $columnExpression = $column === 'nomor_telepon' ? 'NULL' : "siswa.{$column}";
+            $missingExpressions[] = "CASE WHEN TRIM(COALESCE({$columnExpression}, '')) IN ('', '-') THEN 1 ELSE 0 END";
+        }
+        $missingFieldsExpression = implode(' + ', $missingExpressions);
 
-        $perluDilengkapi = [];
+        $kelasStats = (clone $latestActiveHistoriesQuery)
+            ->join('siswa_biodata AS siswa', 'siswa.id', '=', 'riwayat.siswa_id')
+            ->leftJoin('sekolah_kelas AS kelas', 'kelas.id', '=', 'riwayat.kelas_id')
+            ->select('riwayat.kelas_id', 'kelas.nama AS kelas_nama')
+            ->selectRaw('COUNT(DISTINCT riwayat.siswa_id) AS total')
+            ->selectRaw("SUM(CASE WHEN {$genderExpression} = 'L' OR {$genderExpression} LIKE 'LAKI%' THEN 1 ELSE 0 END) AS jumlah_l")
+            ->selectRaw("SUM(CASE WHEN {$genderExpression} = 'P' OR {$genderExpression} LIKE 'PEREMPUAN%' THEN 1 ELSE 0 END) AS jumlah_p")
+            ->selectRaw("SUM({$missingFieldsExpression}) AS missing_fields")
+            ->groupBy('riwayat.kelas_id', 'kelas.nama')
+            ->get()
+            ->keyBy('kelas_id');
+
+        $totalSiswaAktif = (int) $kelasStats->sum('total');
+        $totalLaki = (int) $kelasStats->sum('jumlah_l');
+        $totalPerempuan = (int) $kelasStats->sum('jumlah_p');
         $totalFields = $totalSiswaAktif * count($requiredCols);
-        $missingFieldsCount = 0;
+        $missingFieldsCount = (int) $kelasStats->sum('missing_fields');
 
-        // Dapatkan kelas terkini per siswa
-        $kelasMap = (clone $riwayatAktifQuery)
-            ->with('kelas:id,nama')
-            ->get(['siswa_id', 'kelas_id'])
-            ->mapWithKeys(fn (SiswaRiwayatKelas $riwayat): array => [
-                $riwayat->siswa_id => $riwayat->kelas?->nama ?? '-',
-            ])
-            ->toArray();
+        $totalGuru = GuruBiodata::query()
+            ->where(function (Builder $query) use ($tahunAjaranId): void {
+                $query->whereHas('mengajar', function (Builder $assignmentQuery) use ($tahunAjaranId): void {
+                    $assignmentQuery->where('tahun_ajaran_id', $tahunAjaranId);
+                })->orWhereHas('waliKelas', function (Builder $assignmentQuery) use ($tahunAjaranId): void {
+                    $assignmentQuery->where('tahun_ajaran_id', $tahunAjaranId);
+                });
+            })
+            ->count();
+        $totalAlumni = SiswaBiodata::graduated()->count();
+        $totalSampah = DB::table('siswa_biodata')->whereNotNull('deleted_at')->count()
+            + DB::table('guru_biodata')->whereNotNull('deleted_at')->count();
+        $totalMutasi = SiswaRiwayatKelas::query()
+            ->where('tahun_ajaran_id', $tahunAjaranId)
+            ->whereIn('status', ['Pindah keluar', 'Keluar', 'Pindah', 'Meninggal dunia'])
+            ->count();
 
-        foreach ($siswaAktifList as $s) {
-            $missing = [];
-            foreach ($requiredCols as $col => $lbl) {
-                $val = trim($s->{$col} ?? '');
-                if ($val === '' || $val === '-') {
-                    $missing[] = $lbl;
-                    $missingFieldsCount++;
-                }
-            }
-            if (! empty($missing)) {
-                $perluDilengkapi[] = [
-                    'id' => $s->id,
-                    'nama' => $s->nama_lengkap ?? 'Tanpa Nama',
-                    'kelas' => $kelasMap[$s->id] ?? '-',
-                    'missing' => $missing,
-                ];
+        $studentColumns = ['siswa.id', 'siswa.nama_lengkap', 'kelas.nama AS kelas_nama'];
+        foreach (array_keys($requiredCols) as $column) {
+            if ($column !== 'nomor_telepon') {
+                $studentColumns[] = "siswa.{$column}";
             }
         }
 
-        // Urutkan yang paling banyak kurangnya
-        usort($perluDilengkapi, fn ($a, $b) => count($b['missing']) <=> count($a['missing']));
-        $perluDilengkapi = array_slice($perluDilengkapi, 0, 6);
+        $studentsNeedingCompletion = (clone $latestActiveHistoriesQuery)
+            ->join('siswa_biodata AS siswa', 'siswa.id', '=', 'riwayat.siswa_id')
+            ->leftJoin('sekolah_kelas AS kelas', 'kelas.id', '=', 'riwayat.kelas_id')
+            ->select($studentColumns)
+            ->selectRaw("{$missingFieldsExpression} AS missing_fields_count")
+            ->whereRaw("({$missingFieldsExpression}) > 0")
+            ->orderByDesc('missing_fields_count')
+            ->orderBy('siswa.id')
+            ->limit(6)
+            ->get();
+
+        $perluDilengkapi = $studentsNeedingCompletion->map(function (object $student) use ($requiredCols): array {
+            $missing = [];
+            foreach ($requiredCols as $column => $label) {
+                $value = $column === 'nomor_telepon' ? null : $student->{$column};
+                $value = trim((string) ($value ?? ''));
+                if ($value === '' || $value === '-') {
+                    $missing[] = $label;
+                }
+            }
+
+            return [
+                'id' => (int) $student->id,
+                'nama' => $student->nama_lengkap ?? 'Tanpa Nama',
+                'kelas' => $student->kelas_nama ?? '-',
+                'missing' => $missing,
+            ];
+        })->all();
 
         $persenLengkap = $totalFields > 0
             ? max(0, min(100, round((1 - ($missingFieldsCount / $totalFields)) * 100)))
             : 100;
 
-        // 7. Komposisi per Kelas
-        $allKelas = SekolahKelas::orderBy('nama')->pluck('nama')->toArray();
-        if (empty($allKelas)) {
-            $allKelas = (clone $riwayatAktifQuery)
-                ->with('kelas:id,nama')
-                ->get(['kelas_id'])
-                ->pluck('kelas.nama')
-                ->filter()
-                ->unique()
-                ->values()
-                ->toArray();
+        $allKelas = SekolahKelas::query()->orderBy('nama')->pluck('nama')->toArray();
+        if ($allKelas === []) {
+            $allKelas = $kelasStats->pluck('kelas_nama')->filter()->unique()->values()->toArray();
         }
         sort($allKelas);
-        $kelasIds = SekolahKelas::pluck('id', 'nama')->toArray();
-
+        $kelasIds = SekolahKelas::query()->pluck('id', 'nama')->toArray();
+        $angkatanX = 0;
+        $angkatanXI = 0;
+        $angkatanXII = 0;
         $komposisiKelas = [];
-        foreach ($allKelas as $k) {
-            $kelasId = $kelasIds[$k] ?? null;
+
+        foreach ($allKelas as $namaKelas) {
+            $kelasId = $kelasIds[$namaKelas] ?? null;
             if ($kelasId === null) {
                 continue;
             }
 
-            $idsInK = (clone $riwayatAktifQuery)->where('kelas_id', $kelasId)->pluck('siswa_id')->toArray();
-            $countK = count($idsInK);
-            $studentsInK = $siswaAktifList->whereIn('id', $idsInK);
-            $lInK = $studentsInK->filter(fn ($s) => strtoupper(trim($s->jenis_kelamin ?? '')) === 'L' || str_starts_with(strtoupper(trim($s->jenis_kelamin ?? '')), 'LAKI'))->count();
-            $pInK = $studentsInK->filter(fn ($s) => strtoupper(trim($s->jenis_kelamin ?? '')) === 'P' || str_starts_with(strtoupper(trim($s->jenis_kelamin ?? '')), 'PEREMPUAN'))->count();
+            $stat = $kelasStats->get($kelasId);
+            $jumlahSiswa = (int) ($stat->total ?? 0);
+            $jumlahLaki = (int) ($stat->jumlah_l ?? 0);
+            $jumlahPerempuan = (int) ($stat->jumlah_p ?? 0);
+            $jumlahFieldKurang = (int) ($stat->missing_fields ?? 0);
+            $kelasTotalFields = $jumlahSiswa * count($requiredCols);
+            $persentaseKelasLengkap = $kelasTotalFields > 0
+                ? round((1 - ($jumlahFieldKurang / $kelasTotalFields)) * 100)
+                : 100;
 
-            // Hitung kelengkapan di kelas ini
-            $kMissing = 0;
-            foreach ($studentsInK as $s) {
-                foreach ($requiredCols as $col => $lbl) {
-                    $val = trim($s->{$col} ?? '');
-                    if ($val === '' || $val === '-') {
-                        $kMissing++;
-                    }
-                }
+            if (preg_match('/^(XII|XI|X)\\b/i', $namaKelas, $tingkatMatch) === 1) {
+                match (strtoupper($tingkatMatch[1])) {
+                    'X' => $angkatanX += $jumlahSiswa,
+                    'XI' => $angkatanXI += $jumlahSiswa,
+                    'XII' => $angkatanXII += $jumlahSiswa,
+                };
             }
-            $kTotal = $countK * count($requiredCols);
-            $kPersen = $kTotal > 0 ? round((1 - ($kMissing / $kTotal)) * 100) : 100;
 
             $komposisiKelas[] = [
-                'kelas' => $k,
-                'l' => $lInK,
-                'p' => $pInK,
-                'total' => $countK,
-                'persen' => $kPersen,
+                'kelas' => $namaKelas,
+                'l' => $jumlahLaki,
+                'p' => $jumlahPerempuan,
+                'total' => $jumlahSiswa,
+                'persen' => $persentaseKelasLengkap,
             ];
         }
 
-        // 8. Siswa per Angkatan (Tingkat X, XI, XII)
-        $angkatanX = 0;
-        $angkatanXI = 0;
-        $angkatanXII = 0;
-
-        foreach ($kelasMap as $sId => $kName) {
-            $upper = strtoupper($kName);
-            if (str_starts_with($upper, 'XII') || str_starts_with($upper, '12')) {
-                $angkatanXII++;
-            } elseif (str_starts_with($upper, 'XI') || str_starts_with($upper, '11')) {
-                $angkatanXI++;
-            } elseif (str_starts_with($upper, 'X') || str_starts_with($upper, '10')) {
-                $angkatanX++;
-            }
-        }
-
-        // 9. Alumni per Tahun Lulus
         $alumniPerTahun = DB::table('siswa_riwayat_kelas as riwayat')
             ->join('sekolah_tahun_ajaran as tahun', 'tahun.id', '=', 'riwayat.tahun_ajaran_id')
             ->whereNull('riwayat.deleted_at')
@@ -190,11 +199,11 @@ class DashboardAdminController extends Controller
             ->pluck('total', 'thn')
             ->toArray();
 
-        // 10. Aktivitas Terbaru (Log)
-        $aktivitasTerbaru = CatatanAktivitas::latest('id')->take(5)->get();
+        $aktivitasTerbaru = CatatanAktivitas::query()->latest('id')->take(5)->get();
 
         return view('admin.dashboard', compact(
             'taAktif',
+            'adaTahunAjaranBerjalan',
             'totalSiswaAktif',
             'totalGuru',
             'totalAlumni',

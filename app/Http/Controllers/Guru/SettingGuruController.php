@@ -37,13 +37,15 @@ class SettingGuruController extends Controller
         abort_unless($guru, 403, 'Profil guru belum terhubung dengan akun ini.');
 
         DB::transaction(function () use ($data, $guru, $pengguna, $request): void {
+            $namaLama = $pengguna->nama;
+            $pengguna->update(['nama' => $data['nama']]);
             $guru->update(['nama' => $data['nama']]);
 
             CatatanAktivitas::query()->create([
                 'pengguna_id' => $pengguna->id,
                 'peran' => $pengguna->peran,
                 'aksi' => 'ubah_nama_tampilan',
-                'keterangan' => 'Mengubah nama tampilan akun guru.',
+                'keterangan' => "Mengubah nama tampilan guru dari {$namaLama} menjadi {$data['nama']}.",
                 'objek_tipe' => 'guru',
                 'objek_id' => $guru->id,
                 'alamat_ip' => $request->ip(),
