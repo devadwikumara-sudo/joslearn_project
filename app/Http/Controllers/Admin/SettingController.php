@@ -372,15 +372,39 @@ class SettingController extends Controller
         );
     }
 
-    public function hapusAkun(int $id): RedirectResponse
+    public function hapusAkun(Request $request, int $id): RedirectResponse
     {
-        if ($id === auth()->id()) {
+        if ($id === (int) $request->user()->id) {
             return back()->with('error', 'Anda tidak bisa menghapus akun sendiri.');
         }
-        $pengguna = Pengguna::findOrFail($id);
-        $pengguna->delete();
 
-        return back()->with('success', "Akun {$pengguna->username} berhasil dihapus.");
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+        ]);
+
+        return DB::transaction(function () use ($request, $id): RedirectResponse {
+            $pengguna = Pengguna::query()->lockForUpdate()->findOrFail($id);
+
+            if (
+                $pengguna->peran === 'admin'
+                && $pengguna->aktif
+                && Pengguna::query()->where('peran', 'admin')->where('aktif', true)->lockForUpdate()->count() <= 1
+            ) {
+                return back()->with('error', 'Admin aktif terakhir tidak dapat dihapus.');
+            }
+
+            $username = $pengguna->username;
+            $this->catatAktivitas(
+                $request,
+                'hapus_akun',
+                "Menghapus akun {$username}.",
+                'akun_pengguna',
+                $pengguna->id
+            );
+            $pengguna->delete();
+
+            return back()->with('success', "Akun {$username} berhasil dihapus.");
+        });
     }
 
     public function updateProfilAkun(Request $request, int $id): RedirectResponse
@@ -393,12 +417,22 @@ class SettingController extends Controller
         if (is_string($email)) {
             $request->merge(['email' => Str::lower(trim($email))]);
         }
+        $username = $request->input('username');
+        if (is_string($username)) {
+            $request->merge(['username' => trim($username)]);
+        }
 
         if ($request->has('aktif') && $pengguna->peran !== 'guru') {
             throw ValidationException::withMessages([
                 'aktif' => 'Status akun hanya dapat diubah untuk akun guru.',
             ]);
         }
+
+        $emailBaru = $request->input('email');
+        $usernameBaru = $request->input('username', $pengguna->username);
+        $mengubahIdentitasAdminLain = $pengguna->peran === 'admin'
+            && $pengguna->id !== (int) $request->user()->id
+            && ($emailBaru !== $pengguna->email || $usernameBaru !== $pengguna->username);
 
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
@@ -407,24 +441,54 @@ class SettingController extends Controller
                 'string',
                 'email',
                 'max:120',
-                Rule::unique('akun_pengguna', 'email')->ignore($pengguna->id),
             ],
+            'username' => $pengguna->peran === 'admin'
+                ? ['sometimes', 'required', 'string', 'max:50', Rule::unique('akun_pengguna', 'username')->ignore($pengguna->id)]
+                : ['prohibited'],
             'aktif' => ['sometimes', 'boolean'],
+            'current_password' => $mengubahIdentitasAdminLain
+                ? ['required', 'current_password']
+                : ['nullable', 'current_password'],
         ], [
             'nama.required' => 'Nama pengguna wajib diisi.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email ini sudah digunakan oleh akun lain.',
+            'current_password.required' => 'Konfirmasi kata sandi admin yang sedang login wajib diisi.',
         ]);
 
+        $emailSudahDigunakan = Pengguna::query()
+            ->whereRaw('LOWER(email) = ?', [$validated['email']])
+            ->where('id', '<>', $pengguna->id)
+            ->exists();
+        if ($emailSudahDigunakan) {
+            throw ValidationException::withMessages([
+                'email' => 'Email ini sudah digunakan oleh akun lain.',
+            ]);
+        }
+
         $nama = trim($validated['nama']);
+        $usernameLama = $pengguna->username;
+        $usernameBaru = $validated['username'] ?? $pengguna->username;
+        $emailLama = $pengguna->email;
         $statusAkunBaru = $pengguna->peran === 'guru' && array_key_exists('aktif', $validated)
             ? (bool) $validated['aktif']
             : $pengguna->aktif;
         $statusAkunBerubah = $pengguna->peran === 'guru' && $statusAkunBaru !== $pengguna->aktif;
 
-        DB::transaction(function () use ($pengguna, $nama, $validated, $statusAkunBaru): void {
+        DB::transaction(function () use (
+            $request,
+            $pengguna,
+            $nama,
+            $validated,
+            $statusAkunBaru,
+            $statusAkunBerubah,
+            $usernameLama,
+            $usernameBaru,
+            $emailLama
+        ): void {
             $pengguna->nama = $nama;
+            $pengguna->username = $usernameBaru;
             $pengguna->email = $validated['email'];
             if ($pengguna->peran === 'guru') {
                 $pengguna->aktif = $statusAkunBaru;
@@ -437,26 +501,30 @@ class SettingController extends Controller
                     'email' => $validated['email'],
                 ]);
             }
+
+            $keterangan = "Memperbarui profil akun {$usernameLama}. "
+                .'Username: '.$usernameLama.' → '.$usernameBaru.'. '
+                .'Email: '.$this->maskEmail($emailLama).' → '.$this->maskEmail($validated['email']).'.';
+            if ($statusAkunBerubah) {
+                $keterangan .= ' Status akun guru menjadi '.($statusAkunBaru ? 'aktif' : 'nonaktif').'.';
+            }
+
+            $this->catatAktivitas(
+                $request,
+                'ubah_profil_akun',
+                $keterangan,
+                'akun_pengguna',
+                $pengguna->id
+            );
         });
-
-        $keterangan = "Memperbarui nama dan email akun {$pengguna->username}.";
-        if ($statusAkunBerubah) {
-            $keterangan .= ' Status akun guru menjadi '.($statusAkunBaru ? 'aktif' : 'nonaktif').'.';
-        }
-
-        $this->catatAktivitas(
-            $request,
-            'ubah_profil_akun',
-            $keterangan,
-            'akun_pengguna',
-            $pengguna->id
-        );
 
         return back()->with(
             'success',
             $request->has('aktif')
                 ? 'Nama, email, dan status akun guru berhasil diperbarui.'
-                : 'Nama dan email akun berhasil diperbarui.'
+                : ($request->has('username')
+                    ? 'Profil akun administrator berhasil diperbarui.'
+                    : 'Nama dan email akun berhasil diperbarui.')
         );
     }
 
@@ -465,13 +533,16 @@ class SettingController extends Controller
         $validated = $request->validate([
             'lf' => ['nullable', 'string', 'max:50'],
             'lq' => ['nullable', 'string', 'max:255'],
+            'current_password' => ['required', 'current_password'],
         ]);
 
         $lf = $validated['lf'] ?? '';
         $lq = trim($validated['lq'] ?? '');
 
         return DB::transaction(function () use ($request, $lf, $lq): RedirectResponse {
-            $query = CatatanAktivitas::query()->forAdminLog($lf, $lq);
+            $query = CatatanAktivitas::query()
+                ->forAdminLog($lf, $lq)
+                ->where('created_at', '<', now()->subDays(30));
             $jumlah = $query->count();
 
             if ($jumlah > 0) {
@@ -485,8 +556,8 @@ class SettingController extends Controller
             }
 
             $pesan = $jumlah > 0
-                ? "{$jumlah} catatan aktivitas sesuai filter berhasil dihapus."
-                : 'Tidak ada catatan aktivitas yang cocok untuk dihapus.';
+                ? "{$jumlah} catatan aktivitas sesuai filter dan berusia lebih dari 30 hari berhasil dihapus."
+                : 'Tidak ada catatan aktivitas lebih dari 30 hari yang cocok untuk dihapus.';
 
             return redirect()
                 ->route('admin.setting', ['tab' => 'log', 'lf' => $lf, 'lq' => $lq])
@@ -519,5 +590,17 @@ class SettingController extends Controller
             'objek_id' => $objekId,
             'alamat_ip' => $request->ip(),
         ]);
+    }
+
+    private function maskEmail(?string $email): string
+    {
+        if (! $email || ! str_contains($email, '@')) {
+            return '****';
+        }
+
+        [$localPart, $domain] = explode('@', $email, 2);
+        $visiblePrefix = substr($localPart, 0, min(2, strlen($localPart)));
+
+        return $visiblePrefix.'****@'.$domain;
     }
 }
