@@ -46,37 +46,7 @@
                     </div>
 
                     <h1 class="jb-edu-title">Reset Kata Sandi</h1>
-                    <p class="jb-edu-subtitle">Masukkan email resmi yang terdaftar pada sistem Dapodik sekolah untuk menerima instruksi pemulihan kata sandi.</p>
-
-                    @if(isset($errors) && $errors->any())
-                    <div class="jb-edu-alert-error">
-                        <b>Permintaan gagal</b>
-                        <span>{{ $errors->first() }}</span>
-                    </div>
-                    @endif
-
-                    <form class="jb-edu-form" method="POST" action="{{ route('reset-sandi.post') }}">
-                        @csrf
-
-                        <div class="jb-edu-field-group">
-                            <label for="r_e" class="jb-edu-label">Email Resmi Sekolah *</label>
-                            <div class="jb-edu-input-wrap">
-                                <input id="r_e" name="email" type="text" class="jb-edu-input" placeholder="19820415...@sman1rejoso.sch.id" value="{{ old('email') }}" required autofocus>
-                                <span class="jb-edu-input-icon">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                                </span>
-                            </div>
-                        </div>
-
-                        <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:11px 15px;font-size:12px;color:rgba(255,255,255,0.88);line-height:1.5;display:flex;gap:10px;align-items:flex-start">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                            <span>Kode verifikasi 6 digit akan dikirimkan langsung ke email dinas yang tertaut di sistem Dapodik SMA Negeri 1 Rejoso.</span>
-                        </div>
-
-                        <button type="submit" class="jb-edu-btn" style="margin-top:6px">
-                            <span>Kirim Kode Verifikasi Ke Email</span>
-                        </button>
-                    </form>
+                    <p class="jb-edu-subtitle">Hubungi admin sekolah untuk reset kata sandi.</p>
 
                     <p class="jb-edu-footer-text">
                         <a href="{{ route('login') }}">&larr; Kembali ke Halaman Login</a>
