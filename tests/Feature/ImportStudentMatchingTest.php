@@ -326,6 +326,11 @@ class ImportStudentMatchingTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        DB::table('sekolah_pengaturan')->insert([
+            'kunci' => 'semester_berjalan',
+            'isi' => 'Ganjil',
+            'updated_at' => now(),
+        ]);
         DB::table('sekolah_kelas')->insert([
             [
                 'id' => 1,
@@ -1993,8 +1998,73 @@ class ImportStudentMatchingTest extends TestCase
             'nilai' => [1 => '80'],
         ])->assertForbidden();
 
+        $this->post(route('guru.input-nilai-mapel.store'), [
+            'kelas' => 'X-1',
+            'mapel_id' => 1,
+            'semester' => 'Genap',
+            'nilai' => [1 => '80'],
+        ])->assertForbidden();
+
         $this->assertSame(0, DB::table('siswa_nilai')->count());
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_teacher_cannot_clear_a_grade_for_a_class_they_do_not_teach(): void
+    {
+        $guru = $this->buatAkunGuru('guru-tidak-boleh-hapus-nilai');
+        $this->tugaskanMapel($guru, 1, 1, 1);
+        DB::table('siswa_nilai')->insert([
+            'riwayat_kelas_id' => 1,
+            'semester' => 'Ganjil',
+            'mapel_id' => 1,
+            'nilai_angka' => 83,
+        ]);
+
+        $this->actingAs($guru)->post(route('guru.input-nilai-mapel.store'), [
+            'kelas' => 'XI-1',
+            'mapel_id' => 1,
+            'semester' => 'Ganjil',
+            'nilai' => [1 => ''],
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('siswa_nilai', [
+            'riwayat_kelas_id' => 1,
+            'semester' => 'Ganjil',
+            'mapel_id' => 1,
+            'nilai_angka' => 83,
+        ]);
+        $this->assertDatabaseCount('catatan_aktivitas', 0);
+    }
+
+    public function test_teacher_without_running_academic_year_is_denied_grade_input(): void
+    {
+        $guru = $this->buatAkunGuru('guru-tanpa-tahun-berjalan');
+        $this->tugaskanMapel($guru, 1, 1, 1);
+        DB::table('sekolah_tahun_ajaran')->update(['sedang_berjalan' => false]);
+
+        $this->actingAs($guru)->post(route('guru.input-nilai-mapel.store'), [
+            'kelas' => 'X-1',
+            'mapel_id' => 1,
+            'semester' => 'Ganjil',
+            'nilai' => [1 => '87'],
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('siswa_nilai', 0);
+        $this->assertDatabaseCount('catatan_aktivitas', 0);
+    }
+
+    public function test_grade_input_page_defaults_to_the_configured_running_semester(): void
+    {
+        $guru = $this->buatAkunGuru('guru-default-semester');
+        $this->tugaskanMapel($guru, 1, 1, 1);
+        DB::table('sekolah_pengaturan')
+            ->where('kunci', 'semester_berjalan')
+            ->update(['isi' => 'Genap']);
+
+        $this->actingAs($guru)
+            ->get(route('guru.input-nilai-mapel'))
+            ->assertOk()
+            ->assertViewHas('semester', 'Genap');
     }
 
     public function test_teacher_cannot_submit_old_year_or_historical_student_to_grade_input(): void
@@ -2039,10 +2109,13 @@ class ImportStudentMatchingTest extends TestCase
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
 
-    public function test_saving_grade_again_updates_existing_row_and_empty_input_does_not_delete_it(): void
+    public function test_saving_grade_again_updates_existing_row_and_empty_input_deletes_it(): void
     {
         $guru = $this->buatAkunGuru('guru-update-nilai');
         $this->tugaskanMapel($guru, 1, 1, 1);
+        DB::table('sekolah_pengaturan')
+            ->where('kunci', 'semester_berjalan')
+            ->update(['isi' => 'Genap']);
         $this->actingAs($guru)->withoutMiddleware();
 
         $dataNilai = [
@@ -2062,8 +2135,11 @@ class ImportStudentMatchingTest extends TestCase
         $this->post(route('guru.input-nilai-mapel.store'), array_replace_recursive($dataNilai, [
             'nilai' => [1 => ''],
         ]))->assertRedirect();
-        $this->assertSame(1, DB::table('siswa_nilai')->count());
-        $this->assertSame(91.25, (float) DB::table('siswa_nilai')->value('nilai_angka'));
+        $this->assertDatabaseCount('siswa_nilai', 0);
+        $this->assertStringContainsString(
+            'menghapus 1 nilai',
+            (string) DB::table('catatan_aktivitas')->latest('id')->value('keterangan')
+        );
     }
 
     public function test_input_grade_page_loads_only_current_active_class_students_and_existing_grade(): void

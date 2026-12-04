@@ -9,7 +9,7 @@
     <div class="dashboard-hero-content">
         <div class="dashboard-hero-pill">
             <span class="dashboard-hero-pulse"></span>
-            <span>Tahun Ajaran {{ $tahunAjaran?->nama ?? '2024/2025' }} · Semester {{ $semesterBerjalan ?? 'Ganjil' }}</span>
+            <span>Tahun Ajaran {{ $tahunAjaran?->nama ?? 'Belum ada tahun ajaran berjalan' }} · Semester {{ $semesterBerjalan ?? 'Ganjil' }}</span>
         </div>
         <h2 class="dashboard-hero-title">Selamat Datang, {{ $namaGuru }}</h2>
         <p class="dashboard-hero-desc">Portal Akademik Pendidik — Kelola pengisian nilai mapel, kenaikan kelas, dan pantau perkembangan siswa secara real-time.</p>
@@ -30,6 +30,12 @@
         </div>
     </div>
 </div>
+
+@unless($adaTahunAjaranBerjalan)
+    <div class="note" style="margin-bottom:18px">
+        ⚠️ Belum ada tahun ajaran berjalan, hubungi admin.
+    </div>
+@endunless
 
 @unless($adaPenugasan)
     <div class="note" style="margin-bottom:18px">
