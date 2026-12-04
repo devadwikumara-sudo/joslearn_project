@@ -50,6 +50,7 @@ class BerandaGuruController extends Controller
         return view('guru.beranda', [
             'namaGuru' => $guru?->nama ?? $pengguna->username,
             'tahunAjaran' => $tahunAjaran,
+            'adaTahunAjaranBerjalan' => $tahunAjaran !== null,
             'semesterBerjalan' => $semesterBerjalan,
             'tanggalHariIni' => now()->locale('id')->translatedFormat('l, d F Y'),
             'kelasDiajar' => $kelasDiajar,
