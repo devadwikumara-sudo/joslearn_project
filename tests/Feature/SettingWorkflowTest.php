@@ -7,6 +7,7 @@ use App\Models\Auth\Pengguna;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -179,7 +180,7 @@ class SettingWorkflowTest extends TestCase
             'peran' => 'guru',
             'aksi' => 'ubah_nilai',
             'keterangan' => 'Log uji-hapus yang cocok',
-            'created_at' => now(),
+            'created_at' => now()->subDays(31),
         ]);
         $otherId = DB::table('catatan_aktivitas')->insertGetId([
             'peran' => 'admin',
@@ -192,6 +193,7 @@ class SettingWorkflowTest extends TestCase
             ->delete(route('admin.setting.log.hapus'), [
                 'lf' => 'guru',
                 'lq' => 'uji-hapus',
+                'current_password' => 'PasswordLama123',
             ]);
 
         $response->assertRedirect(route('admin.setting', [
@@ -205,6 +207,43 @@ class SettingWorkflowTest extends TestCase
             'aksi' => 'hapus_log_aktivitas',
             'keterangan' => 'Menghapus 1 catatan aktivitas sesuai filter.',
         ]);
+    }
+
+    public function test_admin_cannot_delete_activity_logs_without_current_password(): void
+    {
+        $logId = DB::table('catatan_aktivitas')->insertGetId([
+            'peran' => 'admin',
+            'aksi' => 'log-terbaru',
+            'keterangan' => 'Log yang harus tetap ada',
+            'created_at' => now()->subDays(31),
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->delete(route('admin.setting.log.hapus'), ['lf' => 'admin'])
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertDatabaseHas('catatan_aktivitas', ['id' => $logId]);
+        $this->assertSame(1, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_cannot_delete_activity_logs_from_the_last_30_days(): void
+    {
+        $logId = DB::table('catatan_aktivitas')->insertGetId([
+            'peran' => 'admin',
+            'aksi' => 'log-terbaru',
+            'keterangan' => 'Log terbaru',
+            'created_at' => now()->subDays(29),
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->delete(route('admin.setting.log.hapus'), [
+                'lf' => 'admin',
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertRedirect(route('admin.setting', ['tab' => 'log', 'lf' => 'admin', 'lq' => '']));
+
+        $this->assertDatabaseHas('catatan_aktivitas', ['id' => $logId]);
+        $this->assertSame(1, DB::table('catatan_aktivitas')->count());
     }
 
     public function test_non_admin_cannot_delete_activity_logs(): void
@@ -278,19 +317,23 @@ class SettingWorkflowTest extends TestCase
         $this->actingAs($this->user('admin', 1))
             ->put(route('admin.setting.akun.profil', 2), [
                 'nama' => 'Nama Admin Baru',
-                'email' => 'ADMIN-BARU@example.test',
+                'email' => 'ADMIN-BARU@new.example.test',
+                'username' => 'admin-baru',
+                'current_password' => 'PasswordLama123',
             ])
             ->assertRedirect();
 
         $this->assertDatabaseHas('akun_pengguna', [
             'id' => 2,
             'nama' => 'Nama Admin Baru',
-            'email' => 'admin-baru@example.test',
+            'username' => 'admin-baru',
+            'email' => 'admin-baru@new.example.test',
         ]);
         $this->assertDatabaseHas('catatan_aktivitas', [
             'aksi' => 'ubah_profil_akun',
             'objek_tipe' => 'akun_pengguna',
             'objek_id' => 2,
+            'keterangan' => 'Memperbarui profil akun admin-kedua. Username: admin-kedua → admin-baru. Email: ad****@example.test → ad****@new.example.test.',
         ]);
 
         $admin = $this->user('admin', 1);
@@ -301,6 +344,66 @@ class SettingWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Nama Admin')
             ->assertDontSee('Ganti password');
+    }
+
+    public function test_admin_cannot_change_another_admin_email_or_username_without_current_password(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'admin',
+            'username' => 'admin-kedua',
+            'nama' => 'Admin Kedua',
+            'email' => 'admin-kedua@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->from(route('admin.setting', ['tab' => 'akun']))
+            ->put(route('admin.setting.akun.profil', 2), [
+                'nama' => 'Admin Diubah',
+                'email' => 'admin-baru@example.test',
+                'username' => 'admin-baru',
+            ])
+            ->assertRedirect(route('admin.setting', ['tab' => 'akun']))
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertDatabaseHas('akun_pengguna', [
+            'id' => 2,
+            'username' => 'admin-kedua',
+            'email' => 'admin-kedua@example.test',
+            'nama' => 'Admin Kedua',
+        ]);
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_can_change_another_admin_name_without_current_password(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'admin',
+            'username' => 'admin-kedua',
+            'nama' => 'Admin Kedua',
+            'email' => 'admin-kedua@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->put(route('admin.setting.akun.profil', 2), [
+                'nama' => 'Nama Admin Diperbarui',
+                'email' => 'admin-kedua@example.test',
+                'username' => 'admin-kedua',
+                'current_password' => '',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('akun_pengguna', [
+            'id' => 2,
+            'nama' => 'Nama Admin Diperbarui',
+            'email' => 'admin-kedua@example.test',
+            'username' => 'admin-kedua',
+        ]);
     }
 
     public function test_admin_can_update_a_teacher_account_name_email_and_status(): void
@@ -400,7 +503,8 @@ class SettingWorkflowTest extends TestCase
             ->from(route('admin.setting', ['tab' => 'akun']))
             ->put(route('admin.setting.akun.profil', 2), [
                 'nama' => 'Nama Tidak Disimpan',
-                'email' => 'admin-ketiga@example.test',
+                'email' => 'ADMIN-KETIGA@EXAMPLE.TEST',
+                'current_password' => 'PasswordLama123',
             ])
             ->assertRedirect(route('admin.setting', ['tab' => 'akun']))
             ->assertSessionHasErrors([
@@ -413,6 +517,64 @@ class SettingWorkflowTest extends TestCase
             'email' => 'admin-kedua@example.test',
         ]);
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_cannot_delete_own_account(): void
+    {
+        $this->actingAs($this->user('admin', 1))
+            ->delete(route('admin.setting.akun.hapus', 1))
+            ->assertSessionHas('error', 'Anda tidak bisa menghapus akun sendiri.');
+
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_cannot_delete_the_last_active_admin_account(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'admin',
+            'username' => 'admin-terakhir',
+            'nama' => 'Admin Terakhir',
+            'email' => 'admin-terakhir@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->delete(route('admin.setting.akun.hapus', 2), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertSessionHas('error', 'Admin aktif terakhir tidak dapat dihapus.');
+
+        $this->assertDatabaseHas('akun_pengguna', ['id' => 2]);
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_account_deletion_is_audited(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'guru',
+            'username' => 'guru-hapus',
+            'nama' => 'Guru Hapus',
+            'email' => 'guru-hapus@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->delete(route('admin.setting.akun.hapus', 2), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('akun_pengguna', ['id' => 2]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'aksi' => 'hapus_akun',
+            'objek_tipe' => 'akun_pengguna',
+            'objek_id' => 2,
+            'pengguna_id' => 1,
+        ]);
     }
 
     public function test_non_admin_cannot_update_an_account_name_or_email(): void
@@ -699,6 +861,7 @@ class SettingWorkflowTest extends TestCase
             'peran' => $role,
             'username' => $role.'-uji',
             'aktif' => true,
+            'password' => Hash::make('PasswordLama123'),
         ]);
         $user->setAttribute('id', $id);
 

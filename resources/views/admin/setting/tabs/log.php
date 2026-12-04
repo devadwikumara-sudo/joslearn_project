@@ -25,11 +25,13 @@
 </form>
 
 <form method="POST" action="{{ route('admin.setting.log.hapus') }}" class="bar" style="justify-content:flex-end;margin-bottom:14px"
-    data-confirm="Hapus semua catatan aktivitas yang sesuai dengan filter saat ini?" data-confirm-title="Hapus catatan aktivitas?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
+    data-confirm="Hapus catatan aktivitas yang sesuai filter dan berusia lebih dari 30 hari?" data-confirm-title="Hapus catatan aktivitas?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
     @csrf
     @method('DELETE')
     <input type="hidden" name="lf" value="{{ $lf }}">
     <input type="hidden" name="lq" value="{{ $lq }}">
+    <label for="current-password-log" style="font-size:12px">Konfirmasi kata sandi admin</label>
+    <input id="current-password-log" type="password" name="current_password" required autocomplete="current-password" style="max-width:220px">
     <button type="submit" class="btn x">Hapus log sesuai filter</button>
 </form>
 

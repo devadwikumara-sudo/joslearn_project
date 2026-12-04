@@ -46,7 +46,7 @@
                     </div>
 
                     <h1 class="jb-edu-title">Daftar Akun Baru</h1>
-                    <p class="jb-edu-subtitle">Pilih jenis akun dan lengkapi data diri Anda. Akun guru langsung aktif setelah mendaftar, lalu administrator mengatur penugasan kelas dan mata pelajaran.</p>
+                    <p class="jb-edu-subtitle">Pilih jenis akun dan lengkapi data diri Anda. Pendaftaran guru hanya dapat dilakukan menggunakan data yang telah terdaftar dan menunggu persetujuan admin.</p>
 
                     @if(isset($errors) && $errors->any())
                     <div class="jb-edu-alert-error">
