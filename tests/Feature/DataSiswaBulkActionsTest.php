@@ -123,6 +123,19 @@ class DataSiswaBulkActionsTest extends TestCase
             $table->softDeletes();
             $table->timestamps();
         });
+        Schema::create('guru_mengajar', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->unsignedBigInteger('guru_id');
+            $table->unsignedBigInteger('kelas_id');
+            $table->unsignedBigInteger('mapel_id');
+        });
+        Schema::create('guru_wali_kelas', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->unsignedBigInteger('guru_id');
+            $table->unsignedBigInteger('kelas_id');
+        });
         Schema::create('sekolah_identitas', function (Blueprint $table): void {
             $table->unsignedTinyInteger('id')->primary();
             $table->string('nama')->nullable();
@@ -665,8 +678,10 @@ class DataSiswaBulkActionsTest extends TestCase
 
     public function test_dashboard_report_and_data_siswa_count_the_same_active_students(): void
     {
-        $this->createStudent('Siswa Aktif Satu', 2, 1);
-        $this->createStudent('Siswa Aktif Dua', 2, 2);
+        $maleStudentId = $this->createStudent('Siswa Aktif Satu', 2, 1);
+        $femaleStudentId = $this->createStudent('Siswa Aktif Dua', 2, 2);
+        DB::table('siswa_biodata')->where('id', $maleStudentId)->update(['jenis_kelamin' => 'Laki-laki']);
+        DB::table('siswa_biodata')->where('id', $femaleStudentId)->update(['jenis_kelamin' => 'P']);
         $graduatedStudentId = $this->createStudent('Siswa Lulus', 2, 1);
         $transferredStudentId = $this->createStudent('Siswa Pindah', 2, 2);
         $exitedStudentId = $this->createStudent('Siswa Keluar', 2, 1);
@@ -680,6 +695,26 @@ class DataSiswaBulkActionsTest extends TestCase
         ]);
         DB::table('siswa_riwayat_kelas')->where('siswa_id', $deceasedStudentId)->update(['status' => 'Meninggal dunia']);
 
+        $assignedTeacherId = DB::table('guru_biodata')->insertGetId([]);
+        $homeroomTeacherId = DB::table('guru_biodata')->insertGetId([]);
+        DB::table('guru_biodata')->insertGetId([]);
+        DB::table('guru_mengajar')->insert([
+            'tahun_ajaran_id' => 2,
+            'guru_id' => $assignedTeacherId,
+            'kelas_id' => 1,
+            'mapel_id' => 1,
+        ]);
+        DB::table('guru_wali_kelas')->insert([
+            'tahun_ajaran_id' => 2,
+            'guru_id' => $assignedTeacherId,
+            'kelas_id' => 1,
+        ]);
+        DB::table('guru_wali_kelas')->insert([
+            'tahun_ajaran_id' => 2,
+            'guru_id' => $homeroomTeacherId,
+            'kelas_id' => 2,
+        ]);
+
         $dashboard = app(DashboardAdminController::class)->index();
         $report = app(LaporanController::class)->index(Request::create('/admin/laporan', 'GET', [
             'ta' => '2026/2027',
@@ -689,9 +724,65 @@ class DataSiswaBulkActionsTest extends TestCase
         $this->assertSame(2, $dashboard->getData()['totalSiswaAktif']);
         $this->assertSame(2, $dashboard->getData()['totalMutasi']);
         $this->assertSame(2, array_sum(array_column($dashboard->getData()['komposisiKelas'], 'total')));
+        $this->assertSame(1, $dashboard->getData()['totalLaki']);
+        $this->assertSame(1, $dashboard->getData()['totalPerempuan']);
+        $this->assertSame(2, $dashboard->getData()['totalGuru']);
+        $this->assertSame(27.0, $dashboard->getData()['persenLengkap']);
+        $this->assertCount(2, $dashboard->getData()['perluDilengkapi']);
         $this->assertSame(2, $report->getData()['totalSiswa']);
         $this->assertSame(2, $dataSiswa->getData()['siswaList']->total());
         $this->assertFalse($dataSiswa->getData()['siswaList']->getCollection()->contains('id', $deceasedStudentId));
+    }
+
+    public function test_dashboard_uses_latest_year_and_warns_when_no_year_is_running(): void
+    {
+        $admin = $this->createAccount('admin');
+        DB::table('sekolah_tahun_ajaran')->update(['sedang_berjalan' => false]);
+        DB::table('sekolah_tahun_ajaran')->insert([
+            'nama' => '2030/2031',
+            'sedang_berjalan' => false,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+
+        $response->assertOk()
+            ->assertViewHas('taAktif', '2030/2031')
+            ->assertViewHas('adaTahunAjaranBerjalan', false)
+            ->assertSee('Belum ada tahun ajaran berjalan. Periksa pengaturan tahun ajaran.')
+            ->assertSee('Tahun Ajaran 2030/2031')
+            ->assertDontSee('2024/2025');
+    }
+
+    public function test_dashboard_uses_the_latest_active_class_and_only_recognizes_x_through_xii(): void
+    {
+        Schema::table('siswa_riwayat_kelas', function (Blueprint $table): void {
+            $table->dropUnique(['siswa_id', 'tahun_ajaran_id']);
+        });
+        DB::table('sekolah_kelas')->insert([
+            'id' => 4,
+            'nama' => 'Xylophone-1',
+            'tingkat' => 'X',
+        ]);
+
+        $studentWithTwoHistories = $this->createStudent('Riwayat Ganda', 2, 1);
+        DB::table('siswa_riwayat_kelas')->insert([
+            'siswa_id' => $studentWithTwoHistories,
+            'tahun_ajaran_id' => 2,
+            'kelas_id' => 4,
+            'status' => 'Aktif',
+        ]);
+        $this->createStudent('Siswa XI', 2, 3);
+
+        $dashboard = app(DashboardAdminController::class)->index();
+        $data = $dashboard->getData();
+        $kelas = collect($data['komposisiKelas'])->keyBy('kelas');
+
+        $this->assertSame(1, $kelas['Xylophone-1']['total']);
+        $this->assertSame(0, $kelas['X-1']['total']);
+        $this->assertSame(2, array_sum(array_column($data['komposisiKelas'], 'total')));
+        $this->assertSame(0, $data['angkatanX']);
+        $this->assertSame(1, $data['angkatanXI']);
+        $this->assertSame(0, $data['angkatanXII']);
     }
 
     public function test_report_and_quality_tabs_render_only_the_active_view(): void
