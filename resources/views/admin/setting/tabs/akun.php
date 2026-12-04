@@ -77,6 +77,7 @@
                                 <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" style="display:inline" data-confirm="Hapus akses akun {{ $p->username }}?" data-confirm-title="Hapus akses akun?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                     @csrf
                                     @method('DELETE')
+                                    <input type="password" name="current_password" required autocomplete="current-password" aria-label="Konfirmasi kata sandi admin" placeholder="Kata sandi" style="width:112px;padding:5px;font-size:11px">
                                     <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px">🗑 Hapus</button>
                                 </form>
                             @else
@@ -119,6 +120,18 @@
                         <label for="email-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Email *</label>
                         <input id="email-akun-{{ $p->id }}" type="email" name="email" value="{{ $p->email }}" maxlength="120" style="width:100%" required>
                     </div>
+                    @if($p->peran === 'admin')
+                        <div>
+                            <label for="username-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Username *</label>
+                            <input id="username-akun-{{ $p->id }}" type="text" name="username" value="{{ $p->username }}" maxlength="50" style="width:100%" required>
+                        </div>
+                        @if($p->id !== Auth::id())
+                            <div>
+                                <label for="current-password-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Konfirmasi Kata Sandi Admin</label>
+                                <input id="current-password-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" style="width:100%">
+                            </div>
+                        @endif
+                    @endif
                     @if($p->peran === 'guru')
                         <div>
                             <label for="status-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Status Akun Guru *</label>
