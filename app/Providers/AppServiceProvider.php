@@ -25,15 +25,10 @@ class AppServiceProvider extends ServiceProvider
         // Izinkan file view berekstensi .php diproses dengan compiler Blade
         app('view')->addExtension('php', 'blade');
 
-        RateLimiter::for('web-auth-otp', function (Request $request): Limit {
+        RateLimiter::for('web-auth', function (Request $request): Limit {
             $path = $request->path();
-            $attempts = match ($path) {
-                'verifikasi-akun' => 6,
-                'verifikasi-akun/kirim-ulang', 'reset-sandi' => 3,
-                default => 5,
-            };
 
-            return Limit::perMinute($attempts)->by($path.'|'.$request->ip());
+            return Limit::perMinute(5)->by($path.'|'.$request->ip());
         });
 
         RateLimiter::for('mobile-auth', function (Request $request): Limit {
