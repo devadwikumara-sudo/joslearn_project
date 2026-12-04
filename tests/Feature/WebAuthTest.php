@@ -494,6 +494,16 @@ class WebAuthTest extends TestCase
         $this->assertSame(0, Pengguna::count());
     }
 
+    public function test_password_change_page_submits_logout_to_return_to_login(): void
+    {
+        $this->actingAs($this->buatAkunReset())
+            ->get(route('ganti-password'))
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('method="POST"', false)
+            ->assertSee('Kembali ke Login');
+    }
+
     public function test_password_change_rejects_reusing_the_current_password(): void
     {
         $pengguna = $this->buatAkunReset();

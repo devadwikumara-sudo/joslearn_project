@@ -98,9 +98,10 @@
                 </button>
             </form>
 
-            <p class="wfo">
-                <a href="{{ route('login') }}">&larr; Kembali ke Login</a>
-            </p>
+            <form class="wfo jb-password-back-form" method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button class="jb-password-back" type="submit">&larr; Kembali ke Login</button>
+            </form>
         </div>
 
         <div class="wft">

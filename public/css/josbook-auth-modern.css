@@ -756,7 +756,7 @@ body {
 
 .jb-password-fields {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 12px;
 }
 
@@ -822,6 +822,30 @@ body {
 
 .jb-password-card .wfo {
     margin: 12px 0 0;
+}
+
+.jb-password-back-form {
+    text-align: center;
+}
+
+.jb-password-card .jb-password-back {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--jb-sky-300);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.jb-password-card .jb-password-back:hover {
+    color: #ffffff;
+}
+
+.jb-password-card .jb-password-back:focus-visible {
+    outline: 2px solid var(--jb-sky-300);
+    outline-offset: 4px;
+    border-radius: 2px;
 }
 
 /* ==========================================================================
