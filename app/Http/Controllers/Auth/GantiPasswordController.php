@@ -1,50 +1,50 @@
 <?php
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Auth\Pengguna;
+use App\Services\PerbaruiKataSandi;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 
 class GantiPasswordController extends Controller
 {
-    public function show()
+    public function show(): View
     {
         $user = Auth::user();
 
-        // Jika tidak diwajibkan ganti password, langsung ke dashboard
-        if (! $user || ! $user->wajib_ganti_password) {
-            return redirect()->route('dashboard');
+        if (! $user instanceof Pengguna || ! in_array($user->peran, ['admin', 'guru'], true)) {
+            abort(403);
         }
 
         return view('login-guru-dan-admin.buat-kata-sandi-baru');
     }
 
-    public function update(Request $request)
+    public function update(Request $request, PerbaruiKataSandi $perbaruiKataSandi): RedirectResponse
     {
         $request->validate([
-            'password' => [
-                'required',
-                'string',
-                'min:8',
-                'confirmed',
-            ],
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'password.required'  => 'Kata sandi baru wajib diisi.',
-            'password.min'       => 'Kata sandi minimal 8 karakter.',
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
         $user = Auth::user();
-        $user->password             = Hash::make($request->password);
-        $user->wajib_ganti_password = false;
-        $user->save();
+        if (! $user instanceof Pengguna) {
+            abort(403);
+        }
 
-        session([
-            'identitas_nama' => $user->username,
-            'identitas_id'   => 'Akun Terverifikasi · ' . strtoupper($user->peran),
-        ]);
+        $perbaruiKataSandi->handle($user, $request, $request->string('password')->toString());
+        $request->session()->regenerate();
 
-        return redirect()->route('selesai-kata-sandi');
+        return $user->peran === 'admin'
+            ? redirect()->route('admin.dashboard')->with('success', 'Kata sandi berhasil diubah.')
+            : redirect()->route('guru.beranda')->with('success', 'Kata sandi berhasil diubah.');
     }
 }
