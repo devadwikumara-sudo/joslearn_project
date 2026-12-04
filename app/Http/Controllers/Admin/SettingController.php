@@ -93,47 +93,77 @@ class SettingController extends Controller
         ]);
     }
 
-    public function pulihkan(Request $request)
+    public function pulihkan(Request $request): RedirectResponse
     {
         $tipe = $request->input('tipe');
         $id = $request->input('id');
 
         if ($tipe === 'siswa') {
-            $item = SiswaBiodata::withTrashed()->findOrFail($id);
-            $item->restore();
+            return DB::transaction(function () use ($id): RedirectResponse {
+                $item = SiswaBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
 
-            return back()->with('success', "Siswa {$item->nama_lengkap} berhasil dipulihkan.");
+                foreach (['nisn' => 'NISN', 'nomor_induk' => 'nomor induk'] as $kolom => $label) {
+                    $nilai = $item->{$kolom};
+                    if ($nilai !== null && SiswaBiodata::query()->where($kolom, $nilai)->exists()) {
+                        return back()->with(
+                            'error',
+                            "Siswa {$item->nama_lengkap} tidak dapat dipulihkan karena {$label} {$nilai} sudah dipakai siswa aktif lain."
+                        );
+                    }
+                }
+
+                $item->restore();
+
+                return back()->with('success', "Siswa {$item->nama_lengkap} berhasil dipulihkan.");
+            });
         }
 
         if ($tipe === 'guru') {
-            $item = GuruBiodata::withTrashed()->findOrFail($id);
-            $item->restore();
+            return DB::transaction(function () use ($id): RedirectResponse {
+                $item = GuruBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
 
-            return back()->with('success', "Guru {$item->nama} berhasil dipulihkan.");
+                foreach (['nip' => 'NIP', 'nuptk' => 'NUPTK'] as $kolom => $label) {
+                    $nilai = $item->{$kolom};
+                    if ($nilai !== null && GuruBiodata::query()->where($kolom, $nilai)->exists()) {
+                        return back()->with(
+                            'error',
+                            "Guru {$item->nama} tidak dapat dipulihkan karena {$label} {$nilai} sudah dipakai guru aktif lain."
+                        );
+                    }
+                }
+
+                $item->restore();
+
+                return back()->with('success', "Guru {$item->nama} berhasil dipulihkan.");
+            });
         }
 
         return back()->with('error', 'Tipe tidak dikenal.');
     }
 
-    public function hapusPermanenSampah(Request $request)
+    public function hapusPermanenSampah(Request $request): RedirectResponse
     {
         $tipe = $request->input('tipe');
         $id = $request->input('id');
 
         if ($tipe === 'siswa') {
-            $item = SiswaBiodata::withTrashed()->findOrFail($id);
-            $nama = $item->nama_lengkap;
-            $item->forceDelete();
+            return DB::transaction(function () use ($id): RedirectResponse {
+                $item = SiswaBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
+                $nama = $item->nama_lengkap;
+                $item->forceDelete();
 
-            return back()->with('success', "Siswa {$nama} dihapus permanen.");
+                return back()->with('success', "Siswa {$nama} dihapus permanen.");
+            });
         }
 
         if ($tipe === 'guru') {
-            $item = GuruBiodata::withTrashed()->findOrFail($id);
-            $nama = $item->nama;
-            $item->forceDelete();
+            return DB::transaction(function () use ($id): RedirectResponse {
+                $item = GuruBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
+                $nama = $item->nama;
+                $item->forceDelete();
 
-            return back()->with('success', "Guru {$nama} dihapus permanen.");
+                return back()->with('success', "Guru {$nama} dihapus permanen.");
+            });
         }
 
         return back()->with('error', 'Tipe tidak dikenal.');
