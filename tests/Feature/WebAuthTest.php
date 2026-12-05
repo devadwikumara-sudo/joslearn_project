@@ -634,6 +634,20 @@ class WebAuthTest extends TestCase
         ]);
     }
 
+    public function test_admin_self_service_reset_only_shows_password_toggles_for_new_password_fields(): void
+    {
+        config(['auth.admin_registration_code' => 'kode-sekolah-uji']);
+
+        $this->get(route('reset-sandi-admin'))
+            ->assertOk()
+            ->assertSee('id="admin-registration-code" class="jb-edu-input" name="admin_registration_code" type="password"', false)
+            ->assertSee('aria-label="Tampilkan sandi baru"', false)
+            ->assertSee('aria-controls="admin-new-password"', false)
+            ->assertSee('aria-label="Tampilkan konfirmasi sandi baru"', false)
+            ->assertSee('aria-controls="admin-password-confirmation"', false)
+            ->assertDontSee('aria-controls="admin-registration-code"', false);
+    }
+
     public function test_admin_self_service_reset_is_limited_to_three_attempts_per_minute_per_ip(): void
     {
         config(['auth.admin_registration_code' => 'kode-sekolah-uji']);
