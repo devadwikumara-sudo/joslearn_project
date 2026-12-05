@@ -47,6 +47,9 @@
 
                     <h1 class="jb-edu-title">Reset Kata Sandi</h1>
                     <p class="jb-edu-subtitle">Hubungi admin sekolah untuk reset kata sandi.</p>
+                    <p class="jb-edu-footer-text" style="margin-top:12px">
+                        <a href="{{ route('reset-sandi-admin') }}" style="font-size:12px">Administrator? Reset dengan kode sekolah</a>
+                    </p>
 
                     <p class="jb-edu-footer-text">
                         <a href="{{ route('login') }}">&larr; Kembali ke Halaman Login</a>

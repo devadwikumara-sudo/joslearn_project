@@ -10,6 +10,7 @@ use App\Models\Auth\Pengguna;
 use App\Models\Guru\GuruBiodata;
 use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBiodata;
+use App\Services\BuatSandiSementara;
 use App\Services\CadanganDataSekolah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -405,6 +406,43 @@ class SettingController extends Controller
 
             return back()->with('success', "Akun {$username} berhasil dihapus.");
         });
+    }
+
+    public function resetSandiAdmin(
+        Request $request,
+        BuatSandiSementara $buatSandiSementara,
+        int $id
+    ): RedirectResponse {
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+        ]);
+
+        $pengguna = Pengguna::query()
+            ->where('peran', 'admin')
+            ->findOrFail($id);
+
+        abort_if($pengguna->id === (int) $request->user()->id, 403);
+
+        $sandiSementara = DB::transaction(function () use ($request, $pengguna, $buatSandiSementara): string {
+            $sandiSementara = $buatSandiSementara->buat($pengguna);
+            $this->catatAktivitas(
+                $request,
+                'reset_sandi_admin_oleh_admin',
+                "Mereset sandi akun admin {$pengguna->username}.",
+                'akun_pengguna',
+                $pengguna->id
+            );
+
+            return $sandiSementara;
+        });
+
+        return redirect()
+            ->route('admin.setting', ['tab' => 'akun'])
+            ->with('success', "Sandi akun {$pengguna->username} berhasil direset.")
+            ->with('sandi_sementara', [
+                'username' => $pengguna->username,
+                'password' => $sandiSementara,
+            ]);
     }
 
     public function updateProfilAkun(Request $request, int $id): RedirectResponse

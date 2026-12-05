@@ -4,18 +4,17 @@ namespace App\Console\Commands;
 
 use App\Models\Admin\CatatanAktivitas;
 use App\Models\Auth\Pengguna;
+use App\Services\BuatSandiSementara;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 #[Signature('josbook:reset-sandi-admin {username}')]
 #[Description('Buat sandi sementara untuk akun administrator')]
 class ResetSandiAdmin extends Command
 {
-    public function handle(): int
+    public function handle(BuatSandiSementara $buatSandiSementara): int
     {
         $username = $this->argument('username');
         $pengguna = Pengguna::query()
@@ -29,13 +28,8 @@ class ResetSandiAdmin extends Command
             return self::FAILURE;
         }
 
-        $kataSandiSementara = Str::random(24);
-
-        DB::transaction(function () use ($pengguna, $kataSandiSementara): void {
-            $pengguna->password = Hash::make($kataSandiSementara);
-            $pengguna->wajib_ganti_password = true;
-            $pengguna->setRememberToken(Str::random(60));
-            $pengguna->save();
+        $kataSandiSementara = DB::transaction(function () use ($pengguna, $buatSandiSementara): string {
+            $kataSandiSementara = $buatSandiSementara->buat($pengguna, 24);
 
             CatatanAktivitas::create([
                 'pengguna_id' => $pengguna->id,
@@ -46,6 +40,8 @@ class ResetSandiAdmin extends Command
                 'objek_id' => $pengguna->id,
                 'alamat_ip' => null,
             ]);
+
+            return $kataSandiSementara;
         });
 
         $this->line("Username: {$pengguna->username}");

@@ -479,7 +479,209 @@ class WebAuthTest extends TestCase
         $this->get(route('reset-sandi'))
             ->assertOk()
             ->assertSee('Hubungi admin sekolah untuk reset kata sandi.')
+            ->assertSee('Administrator? Reset dengan kode sekolah')
+            ->assertSee(route('reset-sandi-admin'), false)
             ->assertDontSee('name="email"', false);
+    }
+
+    public function test_admin_self_service_reset_uses_one_generic_error_for_invalid_codes_and_accounts(): void
+    {
+        config(['auth.admin_registration_code' => 'kode-sekolah-uji']);
+        Pengguna::create([
+            'peran' => 'guru',
+            'username' => 'guru-target',
+            'email' => 'guru@example.test',
+            'password' => Hash::make('PasswordGuru123'),
+            'aktif' => true,
+        ]);
+        $input = [
+            'username' => 'admin-reset',
+            'admin_registration_code' => 'kode-salah',
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ];
+
+        $this->from(route('reset-sandi-admin'))->post(route('reset-sandi-admin.post'), $input)
+            ->assertRedirect(route('reset-sandi-admin'))
+            ->assertSessionHasErrors(['credentials' => 'Username atau kode tidak valid.']);
+
+        $input['username'] = 'username-tidak-ada';
+        $input['admin_registration_code'] = 'kode-sekolah-uji';
+        $this->from(route('reset-sandi-admin'))->post(route('reset-sandi-admin.post'), $input)
+            ->assertRedirect(route('reset-sandi-admin'))
+            ->assertSessionHasErrors(['credentials' => 'Username atau kode tidak valid.']);
+
+        $input['username'] = 'guru-target';
+        $this->from(route('reset-sandi-admin'))->post(route('reset-sandi-admin.post'), $input)
+            ->assertRedirect(route('reset-sandi-admin'))
+            ->assertSessionHasErrors(['credentials' => 'Username atau kode tidak valid.']);
+
+        $this->assertSame(3, DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_gagal')
+            ->count());
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => null,
+            'peran' => 'guest',
+            'aksi' => 'reset_sandi_admin_gagal',
+            'alamat_ip' => '127.0.0.1',
+        ]);
+        $keteranganLog = DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_gagal')
+            ->value('keterangan');
+        $this->assertFalse(str_contains($keteranganLog, 'kode-sekolah-uji'), 'The school code must not be logged.');
+        $this->assertFalse(str_contains($keteranganLog, 'kode-salah'), 'The submitted code must not be logged.');
+        $this->assertDatabaseMissing('akun_pengguna', ['username' => 'admin-reset']);
+    }
+
+    public function test_admin_self_service_reset_is_unavailable_without_a_configured_code(): void
+    {
+        config(['auth.admin_registration_code' => null]);
+
+        $this->get(route('reset-sandi-admin'))
+            ->assertOk()
+            ->assertSee('Fitur belum tersedia')
+            ->assertDontSee('name="password"', false);
+
+        $this->from(route('reset-sandi-admin'))
+            ->post(route('reset-sandi-admin.post'), ['username' => 'admin-reset'])
+            ->assertRedirect(route('reset-sandi-admin'))
+            ->assertSessionHas('error', 'Fitur belum tersedia');
+
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => null,
+            'peran' => 'guest',
+            'aksi' => 'reset_sandi_admin_gagal',
+        ]);
+    }
+
+    public function test_admin_self_service_reset_is_limited_to_three_attempts_per_minute_per_ip(): void
+    {
+        config(['auth.admin_registration_code' => 'kode-sekolah-uji']);
+        $input = [
+            'username' => 'admin-reset',
+            'admin_registration_code' => 'kode-salah',
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ];
+
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->from(route('reset-sandi-admin'))
+                ->post(route('reset-sandi-admin.post'), $input)
+                ->assertRedirect(route('reset-sandi-admin'));
+        }
+
+        $this->post(route('reset-sandi-admin.post'), $input)->assertTooManyRequests();
+
+        $this->assertSame(4, DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_gagal')
+            ->count());
+        $this->assertDatabaseMissing('akun_pengguna', ['username' => 'admin-reset']);
+    }
+
+    public function test_admin_self_service_reset_is_limited_to_ten_attempts_per_hour_per_ip(): void
+    {
+        config(['auth.admin_registration_code' => 'kode-sekolah-uji']);
+        $input = [
+            'username' => 'admin-reset',
+            'admin_registration_code' => 'kode-salah',
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ];
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->from(route('reset-sandi-admin'))
+                ->post(route('reset-sandi-admin.post'), $input)
+                ->assertRedirect(route('reset-sandi-admin'));
+
+            if ($attempt % 3 === 0 && $attempt < 10) {
+                $this->travel(61)->seconds();
+            }
+        }
+
+        $this->post(route('reset-sandi-admin.post'), $input)->assertTooManyRequests();
+
+        $this->assertSame(11, DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_gagal')
+            ->count());
+    }
+
+    public function test_admin_can_reset_own_password_with_school_code_without_being_logged_in(): void
+    {
+        config([
+            'auth.admin_registration_code' => 'kode-sekolah-uji',
+            'session.driver' => 'database',
+            'session.table' => 'sessions',
+        ]);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+        $admin = $this->buatAkunReset();
+        $admin->forceFill([
+            'wajib_ganti_password' => true,
+            'remember_token' => 'remember-token-lama',
+        ])->save();
+        $akunLain = Pengguna::create([
+            'peran' => 'admin',
+            'username' => 'admin-lain',
+            'email' => 'admin-lain@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+        ]);
+        foreach ([
+            ['id' => 'admin-sesi-1', 'user_id' => $admin->id],
+            ['id' => 'admin-sesi-2', 'user_id' => $admin->id],
+            ['id' => 'akun-lain-sesi', 'user_id' => $akunLain->id],
+        ] as $sesi) {
+            DB::table('sessions')->insert($sesi + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $this->from(route('reset-sandi-admin'))
+            ->post(route('reset-sandi-admin.post'), [
+                'username' => $admin->username,
+                'admin_registration_code' => 'kode-sekolah-uji',
+                'password' => 'PasswordBaru123',
+                'password_confirmation' => 'PasswordBaru123',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Sandi berhasil direset. Silakan masuk dengan sandi baru.');
+
+        $this->assertGuest();
+        $admin->refresh();
+        $this->assertTrue(Hash::check('PasswordBaru123', $admin->password));
+        $this->assertFalse($admin->wajib_ganti_password);
+        $this->assertNotSame('remember-token-lama', $admin->getRememberToken());
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $admin->id)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'akun-lain-sesi', 'user_id' => $akunLain->id]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => $admin->id,
+            'peran' => 'admin',
+            'aksi' => 'reset_sandi_admin_mandiri',
+            'objek_id' => $admin->id,
+        ]);
+
+        $keteranganLog = DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_mandiri')
+            ->value('keterangan');
+        $this->assertFalse(str_contains($keteranganLog, 'PasswordBaru123'), 'The new password must not be logged.');
+        $this->assertFalse(str_contains($keteranganLog, 'kode-sekolah-uji'), 'The school code must not be logged.');
+
+        $this->from(route('login'))->post(route('login.post'), [
+            'username' => $admin->username,
+            'password' => 'PasswordLama123',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHasErrors('username');
+
+        $this->assertGuest();
     }
 
     public function test_password_change_is_rejected_without_an_authenticated_user(): void
@@ -502,6 +704,144 @@ class WebAuthTest extends TestCase
             ->assertSee('action="'.route('logout').'"', false)
             ->assertSee('method="POST"', false)
             ->assertSee('Kembali ke Login');
+    }
+
+    public function test_forced_teacher_password_page_omits_current_password_and_keeps_strength_feedback(): void
+    {
+        $teacher = $this->buatAkunGuru(true);
+
+        $this->actingAs($teacher)
+            ->get(route('ganti-password'))
+            ->assertOk()
+            ->assertSee('Guru perlu membuat kata sandi baru sebelum melanjutkan.')
+            ->assertDontSee('Kata Sandi Saat Ini')
+            ->assertDontSee('Masukkan kata sandi saat ini untuk melanjutkan')
+            ->assertDontSee('id="c_p"', false)
+            ->assertSee('id="n_p" name="password"', false)
+            ->assertSee('autofocus', false)
+            ->assertSee('id="str_bar"', false)
+            ->assertSee('id="rule_len"', false)
+            ->assertSee('function checkStrength(p)', false);
+    }
+
+    public function test_forced_teacher_can_change_password_without_current_password_and_closes_other_sessions(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+
+        $teacher = $this->buatAkunGuru(true);
+        $teacher->forceFill(['remember_token' => 'remember-token-lama'])->save();
+        $otherAccount = $this->buatAkunReset();
+        foreach ([
+            ['id' => 'guru-sesi-lama-1', 'user_id' => $teacher->id],
+            ['id' => 'guru-sesi-lama-2', 'user_id' => $teacher->id],
+            ['id' => 'akun-lain-sesi', 'user_id' => $otherAccount->id],
+        ] as $session) {
+            DB::table('sessions')->insert($session + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $this->actingAs($teacher)
+            ->get(route('ganti-password'))
+            ->assertOk();
+        $sessionIdLama = $this->app['session.store']->getId();
+
+        $response = $this->post(route('ganti-password.update'), [
+            'password' => 'PasswordBaru123',
+            'password_confirmation' => 'PasswordBaru123',
+        ])->assertRedirect(route('guru.beranda'));
+
+        $teacher->refresh();
+        $this->assertTrue(Hash::check('PasswordBaru123', $teacher->password));
+        $this->assertFalse($teacher->wajib_ganti_password);
+        $this->assertNotSame('remember-token-lama', $teacher->getRememberToken());
+        $this->assertNotSame($sessionIdLama, $response->getSession()->getId());
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $teacher->id)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'akun-lain-sesi', 'user_id' => $otherAccount->id]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => $teacher->id,
+            'peran' => 'guru',
+            'aksi' => 'ubah_password',
+            'objek_id' => $teacher->id,
+        ]);
+        $this->assertAuthenticatedAs($teacher);
+    }
+
+    public function test_forced_teacher_cannot_reuse_temporary_password_without_current_password(): void
+    {
+        $teacher = $this->buatAkunGuru(true);
+        $passwordLama = $teacher->password;
+        $rememberTokenLama = $teacher->getRememberToken();
+
+        $this->actingAs($teacher)
+            ->from(route('ganti-password'))
+            ->post(route('ganti-password.update'), [
+                'password' => 'PasswordLama123',
+                'password_confirmation' => 'PasswordLama123',
+            ])
+            ->assertRedirect(route('ganti-password'))
+            ->assertSessionHasErrors([
+                'password' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+            ]);
+
+        $this->assertSame($passwordLama, $teacher->fresh()->password);
+        $this->assertSame($rememberTokenLama, $teacher->fresh()->getRememberToken());
+        $this->assertTrue($teacher->fresh()->wajib_ganti_password);
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_teacher_who_does_not_need_password_change_is_redirected_and_must_provide_current_password(): void
+    {
+        $teacher = $this->buatAkunGuru(false);
+
+        $this->actingAs($teacher)
+            ->get(route('ganti-password'))
+            ->assertRedirect(route('guru.setting'));
+
+        $this->from(route('guru.setting'))
+            ->post(route('ganti-password.update'), [
+                'password' => 'PasswordBaru123',
+                'password_confirmation' => 'PasswordBaru123',
+            ])
+            ->assertRedirect(route('guru.setting'))
+            ->assertSessionHasErrors([
+                'current_password' => 'Kata sandi saat ini wajib diisi.',
+            ]);
+
+        $this->assertTrue(Hash::check('PasswordLama123', $teacher->fresh()->password));
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_who_must_change_password_still_requires_current_password(): void
+    {
+        $admin = $this->buatAkunReset();
+        $admin->forceFill(['wajib_ganti_password' => true])->save();
+
+        $this->actingAs($admin)
+            ->from(route('ganti-password'))
+            ->post(route('ganti-password.update'), [
+                'password' => 'PasswordBaru123',
+                'password_confirmation' => 'PasswordBaru123',
+            ])
+            ->assertRedirect(route('ganti-password'))
+            ->assertSessionHasErrors([
+                'current_password' => 'Kata sandi saat ini wajib diisi.',
+            ]);
+
+        $this->assertTrue(Hash::check('PasswordLama123', $admin->fresh()->password));
+        $this->assertTrue($admin->fresh()->wajib_ganti_password);
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
 
     public function test_password_change_rejects_reusing_the_current_password(): void
@@ -647,6 +987,18 @@ class WebAuthTest extends TestCase
             'email' => 'reset@example.test',
             'password' => Hash::make('PasswordLama123'),
             'aktif' => true,
+        ]);
+    }
+
+    private function buatAkunGuru(bool $wajibGantiPassword): Pengguna
+    {
+        return Pengguna::create([
+            'peran' => 'guru',
+            'username' => 'guru-password',
+            'email' => 'guru-password@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+            'wajib_ganti_password' => $wajibGantiPassword,
         ]);
     }
 

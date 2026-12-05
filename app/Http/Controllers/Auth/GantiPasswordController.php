@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Auth;
 
 class GantiPasswordController extends Controller
 {
-    public function show(): View
+    public function show(): View|RedirectResponse
     {
         $user = Auth::user();
 
@@ -20,25 +20,38 @@ class GantiPasswordController extends Controller
             abort(403);
         }
 
-        return view('login-guru-dan-admin.buat-kata-sandi-baru');
+        if ($user->peran === 'guru' && ! $user->wajib_ganti_password) {
+            return redirect()->route('guru.setting');
+        }
+
+        return view('login-guru-dan-admin.buat-kata-sandi-baru', [
+            'isForcedTeacherPasswordChange' => $user->peran === 'guru' && $user->wajib_ganti_password,
+        ]);
     }
 
     public function update(Request $request, PerbaruiKataSandi $perbaruiKataSandi): RedirectResponse
     {
-        $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ], [
-            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
-            'password.required' => 'Kata sandi baru wajib diisi.',
-            'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
-        ]);
-
         $user = Auth::user();
         if (! $user instanceof Pengguna) {
             abort(403);
         }
+
+        $isForcedTeacherPasswordChange = $user->peran === 'guru' && $user->wajib_ganti_password;
+        $rules = [
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ];
+        $messages = [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ];
+
+        if (! $isForcedTeacherPasswordChange) {
+            $rules['current_password'] = ['required', 'string'];
+        }
+
+        $request->validate($rules, $messages);
 
         $perbaruiKataSandi->handle($user, $request, $request->string('password')->toString());
         $request->session()->regenerate();

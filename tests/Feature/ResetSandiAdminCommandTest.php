@@ -88,4 +88,49 @@ class ResetSandiAdminCommandTest extends TestCase
         $this->assertSame(1, $exitCode);
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
+
+    public function test_admin_password_reset_closes_all_database_sessions_for_the_target(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+        $admin = Pengguna::query()->create([
+            'peran' => 'admin',
+            'username' => 'admin-uji',
+            'email' => 'admin@example.test',
+            'password' => 'PasswordLama123',
+            'aktif' => true,
+        ]);
+        $adminLain = Pengguna::query()->create([
+            'peran' => 'admin',
+            'username' => 'admin-lain',
+            'email' => 'admin-lain@example.test',
+            'password' => 'PasswordLama123',
+            'aktif' => true,
+        ]);
+        foreach ([
+            ['id' => 'target-session-1', 'user_id' => $admin->id],
+            ['id' => 'target-session-2', 'user_id' => $admin->id],
+            ['id' => 'other-session', 'user_id' => $adminLain->id],
+        ] as $session) {
+            DB::table('sessions')->insert($session + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $exitCode = Artisan::call('josbook:reset-sandi-admin', ['username' => 'admin-uji']);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $admin->id)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'other-session', 'user_id' => $adminLain->id]);
+    }
 }

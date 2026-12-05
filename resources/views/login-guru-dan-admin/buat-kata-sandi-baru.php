@@ -37,7 +37,13 @@
             <div class="pl">Amankan Akun</div>
 
             <h2>Buat Kata Sandi Baru</h2>
-            <p class="ws">Gunakan kata sandi yang kuat dan unik agar akun Anda tetap aman. Masukkan kata sandi saat ini untuk melanjutkan.</p>
+            <p class="ws">
+                @if ($isForcedTeacherPasswordChange)
+                    Guru perlu membuat kata sandi baru sebelum melanjutkan.
+                @else
+                    Gunakan kata sandi yang kuat dan unik agar akun Anda tetap aman. Masukkan kata sandi saat ini untuk melanjutkan.
+                @endif
+            </p>
 
             @if(isset($errors) && $errors->any())
             <div class="mban">
@@ -50,17 +56,19 @@
                 @csrf
 
                 <div class="jb-password-fields">
+                    @if (! $isForcedTeacherPasswordChange)
                     <div class="jb-password-field">
                         <label for="c_p">Kata Sandi Saat Ini</label>
                         <div class="wf">
                             <input id="c_p" name="current_password" type="password" placeholder="Masukkan kata sandi saat ini" autocomplete="current-password" required autofocus>
                         </div>
                     </div>
+                    @endif
 
                     <div class="jb-password-field">
                         <label for="n_p">Kata Sandi Baru</label>
                         <div class="wf">
-                            <input id="n_p" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" oninput="checkStrength(this.value)" required>
+                            <input id="n_p" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" oninput="checkStrength(this.value)" required @if ($isForcedTeacherPasswordChange) autofocus @endif>
                             <span class="eye" onclick="togglePassword('n_p')" title="Tampilkan / sembunyikan kata sandi">
                                 <svg id="eye-icon-n_p" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                             </span>

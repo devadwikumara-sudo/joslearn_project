@@ -21,6 +21,14 @@
 @endpush
 
 <div class="card">
+    @if(session('sandi_sementara'))
+        <div class="note ok" role="status" style="margin-bottom:14px">
+            Sandi sementara untuk <b>{{ session('sandi_sementara.username') }}</b> (hanya ditampilkan sekali):
+            <code style="font-size:14px;font-weight:800;padding:2px 8px;background:#dcfce7;border-radius:6px;margin:0 4px">{{ session('sandi_sementara.password') }}</code>
+            Sampaikan kepada admin terkait secara aman.
+        </div>
+    @endif
+
     <div class="bar" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
         <div>
             <h3 style="margin:0;font-size:17px;color:var(--admin-text);display:flex;align-items:center;gap:8px">
@@ -74,6 +82,10 @@
                             <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
                                 onclick="document.getElementById('md-edit-akun-{{ $p->id }}').showModal()">Edit</button>
                             @if($p->id !== Auth::id())
+                                @if($p->peran === 'admin')
+                                    <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
+                                        onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').showModal()">Reset Sandi</button>
+                                @endif
                                 <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" style="display:inline" data-confirm="Hapus akses akun {{ $p->username }}?" data-confirm-title="Hapus akses akun?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
                                     @csrf
                                     @method('DELETE')
@@ -98,6 +110,30 @@
 </div>
 
 @foreach($pengguna as $p)
+    @if($p->peran === 'admin' && $p->id !== Auth::id())
+        <dialog id="md-reset-sandi-akun-{{ $p->id }}" class="account-edit-dialog">
+            <div class="card" style="max-width:520px;width:100%;margin:auto;background:#fff;border-radius:18px;box-shadow:0 20px 40px -10px rgba(9,24,43,0.4);border:1px solid #dce5ef;padding:24px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
+                    <div>
+                        <h3 style="margin:0;font-size:17px;color:var(--admin-text)">Reset Sandi Admin</h3>
+                        <p class="sub" style="margin:2px 0 0">Buat sandi sementara untuk {{ $p->username }}.</p>
+                    </div>
+                    <button type="button" class="btn x" onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').close()" style="padding:4px 8px;font-size:14px">✕</button>
+                </div>
+                <form method="POST" action="{{ route('admin.setting.akun.reset-sandi', $p->id) }}">
+                    @csrf
+                    <p class="sub">Akun akan diminta mengganti sandi sementara saat masuk kembali.</p>
+                    <label for="current-password-reset-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Admin yang Sedang Login *</label>
+                    <input id="current-password-reset-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" style="width:100%" required>
+                    <div class="bar" style="margin-top:20px;padding-top:14px;border-top:1px solid #eef2f6">
+                        <span class="sp"></span>
+                        <button type="button" class="btn o" onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').close()">Batal</button>
+                        <button type="submit" class="btn a">Reset Sandi</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endif
     <dialog id="md-edit-akun-{{ $p->id }}" class="account-edit-dialog">
         <div class="card" style="max-width:520px;width:100%;margin:auto;background:#fff;border-radius:18px;box-shadow:0 20px 40px -10px rgba(9,24,43,0.4);border:1px solid #dce5ef;padding:24px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">

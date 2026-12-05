@@ -42,6 +42,10 @@ Route::post('/daftar', [AuthController::class, 'daftar'])->name('daftar.post')->
 
 // 3. Informasi Reset Sandi (Reset sandi.png)
 Route::get('/reset-sandi', [AuthController::class, 'showResetSandi'])->name('reset-sandi')->middleware('guest');
+Route::get('/reset-sandi-admin', [AuthController::class, 'showResetSandiAdmin'])
+    ->name('reset-sandi-admin')->middleware('guest');
+Route::post('/reset-sandi-admin', [AuthController::class, 'resetSandiAdmin'])
+    ->name('reset-sandi-admin.post')->middleware('guest');
 
 // Rute lama tetap tersedia sebagai redirect ke alur perubahan kata sandi berbasis sesi.
 Route::get('/buat-kata-sandi-baru', fn () => redirect()->route('ganti-password'))
@@ -282,6 +286,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin.only'])->grou
     Route::post('/setting/cadangan/pulihkan', [SettingController::class, 'pulihkanCadangan'])->name('setting.cadangan.pulihkan');
     Route::delete('/setting/tahun-ajaran/hapus-data', [SettingController::class, 'hapusDataTahunAjaran'])->name('setting.tahun-ajaran.hapus-data');
     Route::delete('/setting/akun/{id}', [SettingController::class, 'hapusAkun'])->name('setting.akun.hapus');
+    Route::post('/setting/akun/{id}/reset-sandi', [SettingController::class, 'resetSandiAdmin'])
+        ->middleware('throttle:5,1')->name('setting.akun.reset-sandi');
     Route::put('/setting/akun/{id}/profil', [SettingController::class, 'updateProfilAkun'])->name('setting.akun.profil');
     Route::delete('/setting/log', [SettingController::class, 'hapusLog'])->name('setting.log.hapus');
 });

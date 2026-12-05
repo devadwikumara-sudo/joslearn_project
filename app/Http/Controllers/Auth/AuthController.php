@@ -6,14 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin\CatatanAktivitas;
 use App\Models\Auth\Pengguna;
 use App\Models\Guru\GuruBiodata;
+use App\Services\BuatSandiSementara;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
@@ -310,5 +313,111 @@ class AuthController extends Controller
     public function showResetSandi()
     {
         return view('login-guru-dan-admin.reset-sandi');
+    }
+
+    public function showResetSandiAdmin(): View
+    {
+        $kodeRahasia = config('auth.admin_registration_code');
+        $fiturTersedia = is_string($kodeRahasia) && $kodeRahasia !== '';
+
+        return view('login-guru-dan-admin.reset-sandi-admin', compact('fiturTersedia'));
+    }
+
+    public function resetSandiAdmin(Request $request, BuatSandiSementara $buatSandiSementara): RedirectResponse
+    {
+        $rateLimitMenit = 'reset-sandi-admin-menit:'.$request->ip();
+        $rateLimitJam = 'reset-sandi-admin-jam:'.$request->ip();
+
+        if (
+            RateLimiter::tooManyAttempts($rateLimitMenit, 3)
+            || RateLimiter::tooManyAttempts($rateLimitJam, 10)
+        ) {
+            $this->catatGagalResetSandiAdmin($request);
+            abort(429, 'Terlalu banyak percobaan reset sandi administrator. Coba lagi nanti.');
+        }
+
+        RateLimiter::hit($rateLimitMenit, 60);
+        RateLimiter::hit($rateLimitJam, 3600);
+
+        $kodeRahasia = config('auth.admin_registration_code');
+        if (! is_string($kodeRahasia) || $kodeRahasia === '') {
+            $this->catatGagalResetSandiAdmin($request);
+
+            return back()->withInput($request->only('username'))->with('error', 'Fitur belum tersedia');
+        }
+
+        $kodeDiberikan = $request->input('admin_registration_code');
+        if (! is_string($kodeDiberikan) || ! hash_equals($kodeRahasia, $kodeDiberikan)) {
+            $this->catatGagalResetSandiAdmin($request);
+
+            return back()
+                ->withInput($request->only('username'))
+                ->withErrors(['credentials' => 'Username atau kode tidak valid.']);
+        }
+
+        $username = $request->input('username');
+        if (is_string($username)) {
+            $request->merge(['username' => trim($username)]);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'username' => ['required', 'string', 'max:50'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        if ($validator->fails()) {
+            $this->catatGagalResetSandiAdmin($request);
+
+            return back()
+                ->withInput($request->only('username'))
+                ->withErrors($validator);
+        }
+
+        $validated = $validator->validated();
+        $pengguna = Pengguna::query()
+            ->where('username', $validated['username'])
+            ->where('peran', 'admin')
+            ->first();
+
+        if (! $pengguna) {
+            $this->catatGagalResetSandiAdmin($request);
+
+            return back()
+                ->withInput($request->only('username'))
+                ->withErrors(['credentials' => 'Username atau kode tidak valid.']);
+        }
+
+        DB::transaction(function () use ($request, $pengguna, $validated, $buatSandiSementara): void {
+            $buatSandiSementara->simpan($pengguna, $validated['password'], false);
+
+            CatatanAktivitas::query()->create([
+                'pengguna_id' => $pengguna->id,
+                'peran' => 'admin',
+                'aksi' => 'reset_sandi_admin_mandiri',
+                'keterangan' => 'Administrator mereset sandi akunnya sendiri menggunakan kode sekolah.',
+                'objek_tipe' => 'akun_pengguna',
+                'objek_id' => $pengguna->id,
+                'alamat_ip' => $request->ip(),
+            ]);
+        });
+
+        return redirect()->route('login')
+            ->with('success', 'Sandi berhasil direset. Silakan masuk dengan sandi baru.');
+    }
+
+    private function catatGagalResetSandiAdmin(Request $request): void
+    {
+        CatatanAktivitas::query()->create([
+            'pengguna_id' => null,
+            'peran' => 'guest',
+            'aksi' => 'reset_sandi_admin_gagal',
+            'keterangan' => 'Percobaan reset sandi administrator mandiri gagal.',
+            'objek_tipe' => 'akun',
+            'objek_id' => null,
+            'alamat_ip' => $request->ip(),
+        ]);
     }
 }

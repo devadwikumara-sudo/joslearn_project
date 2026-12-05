@@ -14,7 +14,9 @@ class PerbaruiKataSandi
 {
     public function handle(Pengguna $pengguna, Request $request, string $kataSandiBaru): void
     {
-        if (! Hash::check($request->input('current_password'), $pengguna->password)) {
+        $isForcedTeacherPasswordChange = $pengguna->peran === 'guru' && $pengguna->wajib_ganti_password;
+
+        if (! $isForcedTeacherPasswordChange && ! Hash::check($request->input('current_password'), $pengguna->password)) {
             throw ValidationException::withMessages([
                 'current_password' => 'Kata sandi saat ini tidak sesuai.',
             ]);

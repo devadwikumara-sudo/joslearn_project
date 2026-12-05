@@ -273,6 +273,15 @@ class SettingWorkflowTest extends TestCase
             'guru_id' => 31,
             'terakhir_login_at' => now(),
         ]);
+        DB::table('akun_pengguna')->insert([
+            'id' => 3,
+            'peran' => 'admin',
+            'username' => 'admin-kedua',
+            'nama' => 'Admin Kedua',
+            'email' => 'admin-kedua@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
         DB::table('siswa_biodata')->insert([
             'id' => 41,
             'nama_lengkap' => 'Siswa Terdaftar',
@@ -294,12 +303,173 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('Nama Pengguna *')
             ->assertSee('Status Akun Guru *')
             ->assertSee(route('admin.setting.akun.profil', 2), false)
+            ->assertDontSee(route('admin.setting.akun.reset-sandi', 2), false)
+            ->assertSee(route('admin.setting.akun.reset-sandi', 3), false)
             ->assertSee('<dialog id="md-edit-akun-2" class="account-edit-dialog">', false)
+            ->assertSee('<dialog id="md-reset-sandi-akun-3" class="account-edit-dialog">', false)
             ->assertSee('document.getElementById(\'md-edit-akun-2\').showModal()', false)
             ->assertSee('Akun Siswa Mobile')
             ->assertSee('Siswa Terdaftar')
             ->assertSee('1234567890')
             ->assertSee('siswa@example.test');
+    }
+
+    public function test_admin_account_reset_requires_the_current_password(): void
+    {
+        $passwordHash = Hash::make('PasswordLama123');
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'admin',
+            'username' => 'admin-target',
+            'email' => 'target@example.test',
+            'password' => $passwordHash,
+            'aktif' => true,
+            'remember_token' => 'remember-token-lama',
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->from(route('admin.setting', ['tab' => 'akun']))
+            ->post(route('admin.setting.akun.reset-sandi', 2))
+            ->assertRedirect(route('admin.setting', ['tab' => 'akun']))
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertDatabaseHas('akun_pengguna', [
+            'id' => 2,
+            'password' => $passwordHash,
+            'remember_token' => 'remember-token-lama',
+            'wajib_ganti_password' => false,
+        ]);
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_teacher_cannot_reset_an_admin_account(): void
+    {
+        $this->actingAs($this->user('guru', 1))
+            ->post(route('admin.setting.akun.reset-sandi', 2), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_account_reset_rejects_a_teacher_target_and_a_missing_target(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'guru',
+            'username' => 'guru-target',
+            'email' => 'guru@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->post(route('admin.setting.akun.reset-sandi', 2), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertNotFound();
+
+        $this->post(route('admin.setting.akun.reset-sandi', 99), [
+            'current_password' => 'PasswordLama123',
+        ])->assertNotFound();
+
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_account_reset_rejects_the_current_account(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 1,
+            'peran' => 'admin',
+            'username' => 'admin-uji',
+            'email' => 'admin@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->post(route('admin.setting.akun.reset-sandi', 1), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+    }
+
+    public function test_admin_can_reset_another_admin_account_and_close_its_sessions(): void
+    {
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+        DB::table('akun_pengguna')->insert([
+            [
+                'id' => 2,
+                'peran' => 'admin',
+                'username' => 'admin-target',
+                'email' => 'target@example.test',
+                'password' => Hash::make('PasswordLama123'),
+                'aktif' => true,
+                'wajib_ganti_password' => false,
+                'remember_token' => 'remember-token-lama',
+            ],
+            [
+                'id' => 3,
+                'peran' => 'admin',
+                'username' => 'admin-lain',
+                'email' => 'lain@example.test',
+                'password' => Hash::make('PasswordLama123'),
+                'aktif' => true,
+                'wajib_ganti_password' => false,
+                'remember_token' => null,
+            ],
+        ]);
+        foreach ([
+            ['id' => 'target-sesi-1', 'user_id' => 2],
+            ['id' => 'target-sesi-2', 'user_id' => 2],
+            ['id' => 'admin-lain-sesi', 'user_id' => 3],
+        ] as $sesi) {
+            DB::table('sessions')->insert($sesi + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $response = $this->actingAs($this->user('admin', 1))
+            ->post(route('admin.setting.akun.reset-sandi', 2), [
+                'current_password' => 'PasswordLama123',
+            ])
+            ->assertRedirect(route('admin.setting', ['tab' => 'akun']))
+            ->assertSessionHas('sandi_sementara');
+
+        $sandiSementara = $response->getSession()->get('sandi_sementara.password');
+        $akunTarget = Pengguna::query()->findOrFail(2);
+        $this->assertSame(16, strlen($sandiSementara));
+        $this->assertSame(1, preg_match('/^[A-Za-z0-9]{16}$/D', $sandiSementara));
+        $this->assertTrue(Hash::check($sandiSementara, $akunTarget->password));
+        $this->assertTrue($akunTarget->wajib_ganti_password);
+        $this->assertNotSame('remember-token-lama', $akunTarget->getRememberToken());
+        $this->assertSame(0, DB::table('sessions')->where('user_id', 2)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'admin-lain-sesi', 'user_id' => 3]);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => 1,
+            'peran' => 'admin',
+            'aksi' => 'reset_sandi_admin_oleh_admin',
+            'objek_id' => 2,
+        ]);
+
+        $keteranganLog = DB::table('catatan_aktivitas')
+            ->where('aksi', 'reset_sandi_admin_oleh_admin')
+            ->value('keterangan');
+        $this->assertFalse(str_contains($keteranganLog, $sandiSementara), 'Temporary passwords must not be logged.');
     }
 
     public function test_admin_can_update_account_name_and_email_and_profile_menu_hides_password_link(): void
@@ -1116,6 +1286,8 @@ class SettingWorkflowTest extends TestCase
             $table->unsignedBigInteger('guru_id')->nullable();
             $table->unsignedBigInteger('siswa_id')->nullable();
             $table->timestamp('terakhir_login_at')->nullable();
+            $table->boolean('wajib_ganti_password')->default(false);
+            $table->string('remember_token')->nullable();
             $table->timestamps();
         });
 
