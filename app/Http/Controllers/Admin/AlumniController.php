@@ -26,9 +26,17 @@ class AlumniController extends Controller
 
     private const TYPE_EXIT = 'Pindah / Keluar';
 
+    private const TYPE_TRANSFERRED = 'Pindah keluar';
+
+    private const TYPE_DISMISSED = 'Keluar';
+
+    private const TYPE_DECEASED = 'Meninggal dunia';
+
     private const TYPES = [
         self::TYPE_GRADUATED => 'Lulus',
-        self::TYPE_EXIT => 'Pindah/Keluar',
+        self::TYPE_TRANSFERRED => 'Pindah keluar',
+        self::TYPE_DISMISSED => 'Keluar',
+        self::TYPE_DECEASED => 'Meninggal dunia',
     ];
 
     public function index(Request $request): View
@@ -577,7 +585,7 @@ class AlumniController extends Controller
     {
         $validated = $request->validate([
             'mode' => ['required', Rule::in(['selected', 'all', 'class'])],
-            'aj' => ['required', Rule::in(array_keys(self::TYPES))],
+            'aj' => ['required', Rule::in([...array_keys(self::TYPES), self::TYPE_EXIT])],
             'ay' => ['nullable', 'digits:4'],
             'kelas' => ['nullable', 'required_if:mode,class', 'string', 'max:64', Rule::exists('sekolah_kelas', 'nama')],
             'aq' => ['nullable', 'string', 'max:150'],
@@ -635,11 +643,24 @@ class AlumniController extends Controller
 
     private function filteredAlumniQuery(string $type, string $year, string $search, string $kelas): Builder
     {
-        $query = $type === self::TYPE_EXIT
-            ? SiswaBiodata::query()
+        $query = $type === self::TYPE_GRADUATED
+            ? SiswaBiodata::query()->graduated()
+            : SiswaBiodata::query()
                 ->alumni()
-                ->whereNotIn('siswa_biodata.id', SiswaBiodata::graduated()->select('id'))
-            : SiswaBiodata::query()->graduated();
+                ->whereNotIn('siswa_biodata.id', SiswaBiodata::graduated()->select('id'));
+
+        if (! in_array($type, [self::TYPE_GRADUATED, self::TYPE_EXIT], true)) {
+            $query->where(function (Builder $statusQuery) use ($type): void {
+                $statusQuery->where('alasan_keluar', $type)
+                    ->orWhereHas('riwayatKelas', function (Builder $historyQuery) use ($type): void {
+                        $historyQuery->where('status', $type);
+                    });
+
+                if ($type === self::TYPE_TRANSFERRED) {
+                    $statusQuery->orWhere('alasan_keluar', 'Pindah');
+                }
+            });
+        }
 
         if ($year !== '') {
             $query->where(function (Builder $query) use ($year): void {
@@ -682,7 +703,7 @@ class AlumniController extends Controller
     {
         $type = $request->input('aj', self::TYPE_GRADUATED);
 
-        return is_string($type) && array_key_exists($type, self::TYPES)
+        return is_string($type) && (array_key_exists($type, self::TYPES) || $type === self::TYPE_EXIT)
             ? $type
             : self::TYPE_GRADUATED;
     }

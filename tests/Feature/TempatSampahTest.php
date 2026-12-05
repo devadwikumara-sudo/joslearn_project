@@ -124,6 +124,45 @@ class TempatSampahTest extends TestCase
         $this->assertNotSoftDeleted($siswa);
     }
 
+    public function test_admin_cannot_restore_a_student_with_an_active_identifier_conflict(): void
+    {
+        $siswaAktif = $this->makeSiswa('Siswa Aktif');
+        $siswaTerhapus = $this->makeSiswa('Siswa Terhapus');
+        $siswaTerhapus->update(['nisn' => $siswaAktif->nisn]);
+        $siswaTerhapus->delete();
+
+        $response = $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'siswa', 'id' => $siswaTerhapus->id]);
+
+        $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
+        $response->assertSessionHas(
+            'error',
+            "Siswa Siswa Terhapus tidak dapat dipulihkan karena NISN {$siswaAktif->nisn} sudah dipakai siswa aktif lain."
+        );
+        $this->assertSoftDeleted($siswaTerhapus);
+    }
+
+    public function test_admin_cannot_restore_a_student_with_an_active_student_number_conflict(): void
+    {
+        $siswaAktif = $this->makeSiswa('Siswa Aktif');
+        $siswaTerhapus = $this->makeSiswa('Siswa Terhapus');
+        $siswaAktif->update(['nomor_induk' => 'NIS-001']);
+        $siswaTerhapus->update(['nomor_induk' => 'NIS-001']);
+        $siswaTerhapus->delete();
+
+        $response = $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'siswa', 'id' => $siswaTerhapus->id]);
+
+        $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
+        $response->assertSessionHas(
+            'error',
+            'Siswa Siswa Terhapus tidak dapat dipulihkan karena nomor induk NIS-001 sudah dipakai siswa aktif lain.'
+        );
+        $this->assertSoftDeleted($siswaTerhapus);
+    }
+
     public function test_admin_can_restore_a_deleted_teacher(): void
     {
         $guru = $this->makeGuru('Sari Wulandari');
@@ -136,6 +175,46 @@ class TempatSampahTest extends TestCase
         $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
         $response->assertSessionHas('success', 'Guru Sari Wulandari berhasil dipulihkan.');
         $this->assertNotSoftDeleted($guru);
+    }
+
+    public function test_admin_cannot_restore_a_teacher_with_an_active_identifier_conflict(): void
+    {
+        $guruAktif = $this->makeGuru('Guru Aktif');
+        $guruTerhapus = $this->makeGuru('Guru Terhapus');
+        $guruTerhapus->update(['nip' => '19870001']);
+        $guruAktif->update(['nip' => '19870001']);
+        $guruTerhapus->delete();
+
+        $response = $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'guru', 'id' => $guruTerhapus->id]);
+
+        $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
+        $response->assertSessionHas(
+            'error',
+            'Guru Guru Terhapus tidak dapat dipulihkan karena NIP 19870001 sudah dipakai guru aktif lain.'
+        );
+        $this->assertSoftDeleted($guruTerhapus);
+    }
+
+    public function test_admin_cannot_restore_a_teacher_with_an_active_nuptk_conflict(): void
+    {
+        $guruAktif = $this->makeGuru('Guru Aktif');
+        $guruTerhapus = $this->makeGuru('Guru Terhapus');
+        $guruAktif->update(['nuptk' => '123456789012']);
+        $guruTerhapus->update(['nuptk' => '123456789012']);
+        $guruTerhapus->delete();
+
+        $response = $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'guru', 'id' => $guruTerhapus->id]);
+
+        $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
+        $response->assertSessionHas(
+            'error',
+            'Guru Guru Terhapus tidak dapat dipulihkan karena NUPTK 123456789012 sudah dipakai guru aktif lain.'
+        );
+        $this->assertSoftDeleted($guruTerhapus);
     }
 
     public function test_restoring_an_unknown_type_changes_nothing(): void
@@ -218,17 +297,44 @@ class TempatSampahTest extends TestCase
 
     public function test_permanent_delete_must_not_remove_a_record_that_is_not_in_the_trash(): void
     {
-        $this->markTestSkipped(
-            'Aktifkan setelah SettingController::hapusPermanenSampah() memakai onlyTrashed() '.
-            'alih-alih withTrashed(); saat ini data aktif ikut terhapus permanen kalau ID-nya dikirim.'
-        );
-
         $aktif = $this->makeSiswa('Siswa Masih Aktif');
 
         $this->actingAs($this->makeUser('admin', 'admin-uji'))
             ->delete(route('admin.sampah.hapus-permanen'), ['tipe' => 'siswa', 'id' => $aktif->id]);
 
         $this->assertDatabaseHas('siswa_biodata', ['id' => $aktif->id]);
+    }
+
+    public function test_permanent_delete_must_not_remove_an_active_teacher(): void
+    {
+        $aktif = $this->makeGuru('Guru Masih Aktif');
+
+        $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->delete(route('admin.sampah.hapus-permanen'), ['tipe' => 'guru', 'id' => $aktif->id]);
+
+        $this->assertDatabaseHas('guru_biodata', ['id' => $aktif->id]);
+    }
+
+    public function test_restore_must_not_change_a_record_that_is_not_in_the_trash(): void
+    {
+        $siswaAktif = $this->makeSiswa('Siswa Masih Aktif');
+
+        $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'siswa', 'id' => $siswaAktif->id])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('siswa_biodata', ['id' => $siswaAktif->id]);
+    }
+
+    public function test_restore_must_not_change_an_active_teacher(): void
+    {
+        $guruAktif = $this->makeGuru('Guru Masih Aktif');
+
+        $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->post(route('admin.sampah.pulihkan'), ['tipe' => 'guru', 'id' => $guruAktif->id])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('guru_biodata', ['id' => $guruAktif->id]);
     }
 
     private function makeUser(string $role, string $username): Pengguna

@@ -7,6 +7,10 @@
     .alumni-modal{position:fixed;inset:0;z-index:1000;display:none;place-items:center;padding:20px;background:rgba(9,24,43,.62);backdrop-filter:blur(3px)}
     .alumni-modal.on{display:grid}
     .alumni-modal-box{display:flex;flex-direction:column;width:min(980px,100%);max-height:92vh;overflow:hidden;border:1px solid #dce5ef;border-radius:20px;background:#f5f8fc;box-shadow:0 24px 80px #06172f55}
+    .alumni-pdf-modal{z-index:1200;padding:0;background:#0d1b2a;backdrop-filter:none}
+    .alumni-pdf-modal.on{display:block}
+    .alumni-pdf-modal-box{width:100%;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;background:#0d1b2a;box-shadow:none}
+    .alumni-pdf-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#0d1b2a}
     .alumni-modal-head{display:flex;align-items:center;gap:14px;padding:18px 22px;background:#fff;border-bottom:1px solid var(--ln)}
     .alumni-modal-head h3{margin:0;color:var(--p);font-size:17px}
     .alumni-modal-head p{margin:3px 0 0;color:var(--mu);font-size:12px}
@@ -28,7 +32,6 @@
     .alumni-form-summary small{display:block;margin-top:5px;color:var(--mu);font-size:10px}
     .alumni-name-link{color:var(--p);font:inherit;font-weight:700;text-align:left;text-decoration:none}
     .alumni-name-link:hover{text-decoration:underline}
-    .alumni-pdf-frame{width:100%;height:min(76vh,920px);border:0;background:#e8edf4}
     .btn.alumni-tracking-action.pending{border:1px solid #f59e0b;background:#f59e0b;color:#fff}
     .btn.alumni-tracking-action.tracked{border:1px solid var(--ln);background:#fff;color:var(--p)}
     .student-profile{display:grid;gap:12px}
@@ -89,7 +92,7 @@
     .alumni-side-form label{display:block;margin:8px 0 4px;color:var(--mu);font-size:11px;font-weight:700}
     .alumni-side-form input,.alumni-side-form select{width:100%}
     .alumni-side-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-    @media(max-width:600px){.alumni-modal{padding:8px}.alumni-modal-box{max-height:96vh;border-radius:14px}.alumni-modal-head{padding:14px}.alumni-modal-body{padding:12px}.alumni-side-panel{width:calc(100vw - 16px);height:96dvh;max-height:calc(100dvh - 16px);border-radius:14px}.alumni-detail-grid,.alumni-form-grid,.student-profile-grid{grid-template-columns:1fr}.student-profile-identity{align-items:flex-start;padding:13px}.student-profile-identity h4{font-size:15px}}
+    @media(max-width:600px){.alumni-modal{padding:8px}.alumni-pdf-modal{padding:0}.alumni-pdf-modal-box{max-height:none;border-radius:0}.alumni-modal-box{max-height:96vh;border-radius:14px}.alumni-modal-head{padding:14px}.alumni-modal-body{padding:12px}.alumni-side-panel{width:calc(100vw - 16px);height:96dvh;max-height:calc(100dvh - 16px);border-radius:14px}.alumni-detail-grid,.alumni-form-grid,.student-profile-grid{grid-template-columns:1fr}.student-profile-identity{align-items:flex-start;padding:13px}.student-profile-identity h4{font-size:15px}}
 </style>
 @endpush
 
@@ -147,6 +150,9 @@
 <form method="GET" action="{{ route('admin.alumni') }}">
     <div class="bar" style="background:#fff;padding:14px 18px;border-radius:14px;border:1px solid var(--admin-border);box-shadow:0 2px 8px rgba(15,23,42,0.04);margin-bottom:16px">
         <select name="aj" onchange="this.form.submit()">
+            @if(!array_key_exists($aj, $types))
+                <option value="{{ $aj }}" selected>Pindah/Keluar (semua status)</option>
+            @endif
             @foreach($types as $value => $label)
             <option value="{{ $value }}" {{ $aj === $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
@@ -480,16 +486,9 @@
     @method('DELETE')
 </form>
 
-<div id="alumni-pdf-modal" class="alumni-modal" role="dialog" aria-modal="true" aria-labelledby="alumni-pdf-title" onclick="closeAlumniModal(event, this)">
-    <div class="alumni-modal-box">
-        <div class="alumni-modal-head">
-            <div>
-                <h3 id="alumni-pdf-title">Pratinjau dokumen cetak</h3>
-                <p data-pdf-name></p>
-            </div>
-            <button type="button" class="alumni-modal-close" aria-label="Tutup" onclick="closeAlumniModal(null, document.getElementById('alumni-pdf-modal'))">&times;</button>
-        </div>
-        <iframe id="alumni-pdf-frame" class="alumni-pdf-frame" title="Pratinjau PDF alumni" loading="lazy"></iframe>
+<div id="alumni-pdf-modal" class="alumni-modal alumni-pdf-modal" role="dialog" aria-modal="true" aria-label="Pratinjau PDF alumni">
+    <div class="alumni-modal-box alumni-pdf-modal-box">
+        <iframe id="alumni-pdf-frame" class="alumni-pdf-frame" title="Pratinjau PDF alumni"></iframe>
     </div>
 </div>
 
@@ -690,15 +689,6 @@ function switchAlumniEditTab(tab) {
     }
 }
 
-function openAlumniPdf(button) {
-    const data = alumniData(button);
-    if (!data) return;
-    const modal = document.getElementById('alumni-pdf-modal');
-    modal.querySelector('[data-pdf-name]').textContent = data.nama_lengkap;
-    document.getElementById('alumni-pdf-frame').src = data.pdf_url;
-    showAlumniModal(modal);
-}
-
 function closeAlumniModal(event, modal) {
     if (!modal || (event && event.target !== modal)) return;
     modal.classList.remove('on');
@@ -707,6 +697,21 @@ function closeAlumniModal(event, modal) {
     }
     if (!document.querySelector('.alumni-modal.on')) document.body.style.overflow = '';
 }
+
+function openAlumniPdf(button) {
+    const data = alumniData(button);
+    if (!data) return;
+    document.getElementById('alumni-pdf-frame').src = data.pdf_url;
+    showAlumniModal(document.getElementById('alumni-pdf-modal'));
+}
+
+window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin || !event.data || event.data.type !== 'josbook:close-pdf-preview') {
+        return;
+    }
+
+    closeAlumniModal(null, document.getElementById('alumni-pdf-modal'));
+});
 
 function closeAlumniSidePanel(event) {
     const panel = document.getElementById('alumni-side-panel');
