@@ -146,11 +146,26 @@
         .pdf-preset-bar {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 6px;
             background: rgba(255, 255, 255, 0.05);
             padding: 4px;
             border-radius: 10px;
             border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .pdf-preset-section {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .pdf-section-label {
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
         .btn-pdf {
@@ -200,10 +215,65 @@
             box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
         }
 
+        .btn-pdf.danger {
+            background: #dc2626;
+            border-color: #ef4444;
+            color: #ffffff;
+        }
+
+        .btn-pdf.danger:hover {
+            background: #b91c1c;
+            border-color: #f87171;
+        }
+
         .pdf-actions-right {
             display: flex;
             align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
             gap: 10px;
+        }
+
+        .pdf-paper-control {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: #cbd5e1;
+            font-size: 11.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .pdf-zoom-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .pdf-zoom-label {
+            padding: 0 4px 0 6px;
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .pdf-zoom-controls .btn-pdf {
+            justify-content: center;
+            min-width: 30px;
+            padding: 5px 8px;
+            font-size: 14px;
+        }
+
+        .pdf-zoom-level {
+            min-width: 42px;
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
         }
 
         .pdf-select-dark {
@@ -222,14 +292,52 @@
         }
 
         .pdf-filters-bar {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            flex-wrap: wrap;
-            font-size: 11.5px;
+            display: grid;
+            gap: 9px;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
             padding-top: 10px;
+        }
+
+        .pdf-option-group {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px 14px;
+            min-width: 0;
+            margin: 0;
+            padding: 7px 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 9px;
+        }
+
+        .pdf-option-group legend {
+            padding: 0 5px;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .pdf-option-list {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+        }
+
+        .pdf-filter-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            padding: 2px 3px;
+        }
+
+        .pdf-filter-control {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
             color: #cbd5e1;
+            font-size: 11.5px;
         }
 
         .pdf-filters-bar label {
@@ -238,6 +346,7 @@
             gap: 5px;
             cursor: pointer;
             margin: 0;
+            font-size: 11.5px;
             font-weight: 500;
             color: #cbd5e1;
             user-select: none;
@@ -260,11 +369,6 @@
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
-            width: 100%;
-            background: rgba(255, 255, 255, 0.03);
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.06);
         }
 
         .pdf-slot-list {
@@ -293,6 +397,30 @@
         }
         body.paper-a4 .pdf-container {
             max-width: 210mm;
+        }
+
+        @media (max-width: 760px) {
+            .pdf-toolbar-wrap {
+                padding: 10px 12px;
+            }
+
+            .pdf-toolbar-top {
+                align-items: flex-start;
+            }
+
+            .pdf-actions-right {
+                justify-content: flex-start;
+            }
+
+            .pdf-preset-section {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 7px;
+            }
+
+            .pdf-option-group {
+                align-items: flex-start;
+            }
         }
 
         /* ==========================================================================
@@ -1113,6 +1241,7 @@
                 max-width: none !important;
                 margin: 0 !important;
                 padding: 0 !important;
+                zoom: 1 !important;
             }
             .pg {
                 box-shadow: none !important;
@@ -1203,39 +1332,54 @@
                 </div>
             </div>
 
-            <div class="pdf-preset-bar">
+            <div class="pdf-actions-right">
+                <label class="pdf-paper-control">Ukuran kertas:
+                    <select id="kertas-select" class="pdf-select-dark" onchange="changePaper(this.value)">
+                        <option value="F4" {{ ($paper ?? 'F4') === 'F4' ? 'selected' : '' }}>F4 (215 &times; 330 mm)</option>
+                        <option value="A4" {{ ($paper ?? 'F4') === 'A4' ? 'selected' : '' }}>A4 (210 &times; 297 mm)</option>
+                    </select>
+                </label>
+
+                <div class="pdf-zoom-controls" role="group" aria-label="Pengaturan zoom dokumen">
+                    <span class="pdf-zoom-label">Zoom:</span>
+                    <button type="button" class="btn-pdf outline" aria-label="Perkecil dokumen" title="Perkecil" onclick="changePdfZoom(-0.1)">−</button>
+                    <output id="pdf-zoom-level" class="pdf-zoom-level" aria-live="polite">100%</output>
+                    <button type="button" class="btn-pdf outline" aria-label="Perbesar dokumen" title="Perbesar" onclick="changePdfZoom(0.1)">+</button>
+                </div>
+
+                <button type="button" class="btn-pdf primary" onclick="window.print()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path></svg>
+                    Cetak / Simpan PDF
+                </button>
+                <button type="button" class="btn-pdf danger" onclick="window.history.length > 1 ? window.history.back() : window.close()">✕ Tutup</button>
+            </div>
+        </div>
+
+        <div class="pdf-preset-section">
+            <span class="pdf-section-label">Tampilan bagian dokumen:</span>
+            <div class="pdf-preset-bar" role="group" aria-label="Pilihan cepat bagian dokumen">
                 <button type="button" class="btn-pdf outline {{ $isBio ? 'active' : '' }}" onclick="applyPreset('bio')">Biodata</button>
                 <button type="button" class="btn-pdf outline {{ $isNilai ? 'active' : '' }}" onclick="applyPreset('nilai')">Nilai</button>
                 <button type="button" class="btn-pdf outline {{ $isHadir ? 'active' : '' }}" onclick="applyPreset('hadir')">Kehadiran</button>
                 <button type="button" class="btn-pdf outline {{ $isEkskul ? 'active' : '' }}" onclick="applyPreset('ekskul')">Ekskul</button>
                 <button type="button" class="btn-pdf outline {{ $isAll ? 'active' : '' }}" onclick="applyPreset('all')">Semua Halaman</button>
             </div>
-
-            <div class="pdf-actions-right">
-                <select id="kertas-select" class="pdf-select-dark" onchange="changePaper(this.value)">
-                    <option value="F4" {{ ($paper ?? 'F4') === 'F4' ? 'selected' : '' }}>Ukuran: F4 (215 &times; 330 mm)</option>
-                    <option value="A4" {{ ($paper ?? 'F4') === 'A4' ? 'selected' : '' }}>Ukuran: A4 (210 &times; 297 mm)</option>
-                </select>
-
-                <button type="button" class="btn-pdf primary" onclick="window.print()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path></svg>
-                    Cetak / Simpan PDF
-                </button>
-                <button type="button" class="btn-pdf outline" onclick="window.history.length > 1 ? window.history.back() : window.close()">✕ Tutup</button>
-            </div>
         </div>
 
         <form id="filter-form" method="GET" class="pdf-filters-bar">
-            <label><input type="checkbox" name="bio" value="1" {{ !empty($optBio) ? 'checked' : '' }} onchange="this.form.submit()"> Biodata (register A–I)</label>
-            <label><input type="checkbox" name="nilai" value="1" {{ !empty($optNilai) ? 'checked' : '' }} onchange="this.form.submit()"> Nilai intrakurikuler</label>
-            <label><input type="checkbox" name="hadir" value="1" {{ !empty($optHadir) ? 'checked' : '' }} onchange="this.form.submit()"> Kokurikuler &amp; ketidakhadiran</label>
-            <label><input type="checkbox" name="ekskul" value="1" {{ !empty($optEkskul) ? 'checked' : '' }} onchange="this.form.submit()"> Ekstrakurikuler</label>
-            <label><input type="checkbox" name="naik" value="1" {{ !empty($optNaik) ? 'checked' : '' }} onchange="this.form.submit()"> Kenaikan kelas</label>
+            <fieldset class="pdf-option-group">
+                <legend>Bagian yang dicetak</legend>
+                <div class="pdf-option-list">
+                    <label><input type="checkbox" name="bio" value="1" {{ !empty($optBio) ? 'checked' : '' }} onchange="this.form.submit()"> Biodata (register A–I)</label>
+                    <label><input type="checkbox" name="nilai" value="1" {{ !empty($optNilai) ? 'checked' : '' }} onchange="this.form.submit()"> Nilai intrakurikuler</label>
+                    <label><input type="checkbox" name="hadir" value="1" {{ !empty($optHadir) ? 'checked' : '' }} onchange="this.form.submit()"> Kokurikuler &amp; ketidakhadiran</label>
+                    <label><input type="checkbox" name="ekskul" value="1" {{ !empty($optEkskul) ? 'checked' : '' }} onchange="this.form.submit()"> Ekstrakurikuler</label>
+                    <label><input type="checkbox" name="naik" value="1" {{ !empty($optNaik) ? 'checked' : '' }} onchange="this.form.submit()"> Kenaikan kelas</label>
+                </div>
+            </fieldset>
 
-            <span style="flex:1"></span>
-
-            <div class="pdf-slot-picker">
-                <span style="font-weight:700;color:#fff;">Slot akademik:</span>
+            <fieldset class="pdf-option-group pdf-slot-picker">
+                <legend>Slot akademik</legend>
                 <div class="pdf-slot-list">
                     @foreach(['X', 'XI', 'XII'] as $tingkat)
                         <label class="pdf-slot-pill"><input type="checkbox" name="slots[]" value="{{ $tingkat }}" {{ in_array($tingkat, $selectedSlotGrades ?? ['X', 'XI', 'XII'], true) ? 'checked' : '' }} onchange="this.form.submit()"> {{ $tingkat }}</label>
@@ -1243,40 +1387,42 @@
                 </div>
                 <button type="button" class="btn-pdf outline" style="padding:3px 8px;font-size:10.5px" onclick="setSlots(true)">Pilih semua</button>
                 <button type="button" class="btn-pdf outline" style="padding:3px 8px;font-size:10.5px" onclick="setSlots(false)">Kosongkan</button>
-                <label style="margin-left:8px"><input type="checkbox" name="hide_empty" value="1" {{ !empty($hideEmptySlots) ? 'checked' : '' }} onchange="this.form.submit()"> Sembunyikan slot kosong</label>
+                <label><input type="checkbox" name="hide_empty" value="1" {{ !empty($hideEmptySlots) ? 'checked' : '' }} onchange="this.form.submit()"> Sembunyikan slot kosong</label>
+            </fieldset>
+
+            <div class="pdf-filter-controls" aria-label="Filter isi dokumen">
+                <label class="pdf-filter-control">Semester:
+                    <select name="sem" class="pdf-select-dark" style="padding:3px 8px;" onchange="submitLegacyFilters()">
+                        <option value="Semua" {{ ($filterSem ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
+                        <option value="1" {{ ($filterSem ?? '') === '1' ? 'selected' : '' }}>Semester 1 · X Ganjil</option>
+                        <option value="2" {{ ($filterSem ?? '') === '2' ? 'selected' : '' }}>Semester 2 · X Genap</option>
+                        <option value="3" {{ ($filterSem ?? '') === '3' ? 'selected' : '' }}>Semester 3 · XI Ganjil</option>
+                        <option value="4" {{ ($filterSem ?? '') === '4' ? 'selected' : '' }}>Semester 4 · XI Genap</option>
+                        <option value="5" {{ ($filterSem ?? '') === '5' ? 'selected' : '' }}>Semester 5 · XII Ganjil</option>
+                        <option value="6" {{ ($filterSem ?? '') === '6' ? 'selected' : '' }}>Semester 6 · XII Genap</option>
+                        <option value="Ganjil" {{ ($filterSem ?? '') === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
+                        <option value="Genap" {{ ($filterSem ?? '') === 'Genap' ? 'selected' : '' }}>Genap</option>
+                    </select>
+                </label>
+
+                <label class="pdf-filter-control">Kelas:
+                    <select name="kelas_filter" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
+                        <option value="Semua" {{ ($filterKelas ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua kelas</option>
+                        @foreach($filterKelasList ?? [] as $className)
+                            <option value="{{ $className }}" {{ ($filterKelas ?? '') === $className ? 'selected' : '' }}>{{ $className }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="pdf-filter-control">Tahun Ajaran:
+                    <select name="ta" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
+                        <option value="Semua" {{ ($filterTa ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
+                        @foreach($taList ?? [] as $t)
+                            <option value="{{ $t }}" {{ ($filterTa ?? '') === $t ? 'selected' : '' }}>{{ $t }}</option>
+                        @endforeach
+                    </select>
+                </label>
             </div>
-
-            <label>Semester:
-                <select name="sem" class="pdf-select-dark" style="padding:3px 8px;" onchange="submitLegacyFilters()">
-                    <option value="Semua" {{ ($filterSem ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
-                    <option value="1" {{ ($filterSem ?? '') === '1' ? 'selected' : '' }}>Semester 1 · X Ganjil</option>
-                    <option value="2" {{ ($filterSem ?? '') === '2' ? 'selected' : '' }}>Semester 2 · X Genap</option>
-                    <option value="3" {{ ($filterSem ?? '') === '3' ? 'selected' : '' }}>Semester 3 · XI Ganjil</option>
-                    <option value="4" {{ ($filterSem ?? '') === '4' ? 'selected' : '' }}>Semester 4 · XI Genap</option>
-                    <option value="5" {{ ($filterSem ?? '') === '5' ? 'selected' : '' }}>Semester 5 · XII Ganjil</option>
-                    <option value="6" {{ ($filterSem ?? '') === '6' ? 'selected' : '' }}>Semester 6 · XII Genap</option>
-                    <option value="Ganjil" {{ ($filterSem ?? '') === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
-                    <option value="Genap" {{ ($filterSem ?? '') === 'Genap' ? 'selected' : '' }}>Genap</option>
-                </select>
-            </label>
-
-            <label>Kelas:
-                <select name="kelas_filter" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
-                    <option value="Semua" {{ ($filterKelas ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua kelas</option>
-                    @foreach($filterKelasList ?? [] as $className)
-                        <option value="{{ $className }}" {{ ($filterKelas ?? '') === $className ? 'selected' : '' }}>{{ $className }}</option>
-                    @endforeach
-                </select>
-            </label>
-
-            <label>Tahun Ajaran:
-                <select name="ta" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
-                    <option value="Semua" {{ ($filterTa ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
-                    @foreach($taList ?? [] as $t)
-                        <option value="{{ $t }}" {{ ($filterTa ?? '') === $t ? 'selected' : '' }}>{{ $t }}</option>
-                    @endforeach
-                </select>
-            </label>
 
             <input type="hidden" name="paper" id="form-paper" value="{{ $paper ?? 'F4' }}">
             <input type="hidden" name="filter_applied" value="1">
@@ -1297,11 +1443,19 @@
 </div>
 
 {{-- Isi Dokumen --}}
-<div class="pdf-container">
+<div id="pdf-document" class="pdf-container">
     @yield('content')
 </div>
 
 <script>
+let pdfZoom = 1;
+
+function changePdfZoom(amount) {
+    pdfZoom = Math.min(2, Math.max(0.5, Math.round((pdfZoom + amount) * 10) / 10));
+    document.getElementById('pdf-document').style.zoom = String(pdfZoom);
+    document.getElementById('pdf-zoom-level').textContent = `${Math.round(pdfZoom * 100)}%`;
+}
+
 function changePaper(size) {
     document.getElementById('pp').textContent = '@page { size: ' + (size === 'A4' ? '210mm 297mm' : '215mm 330mm') + '; margin: 10mm; }';
     document.getElementById('form-paper').value = size;

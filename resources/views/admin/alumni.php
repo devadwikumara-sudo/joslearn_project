@@ -28,7 +28,6 @@
     .alumni-form-summary small{display:block;margin-top:5px;color:var(--mu);font-size:10px}
     .alumni-name-link{color:var(--p);font:inherit;font-weight:700;text-align:left;text-decoration:none}
     .alumni-name-link:hover{text-decoration:underline}
-    .alumni-pdf-frame{width:100%;height:min(76vh,920px);border:0;background:#e8edf4}
     .btn.alumni-tracking-action.pending{border:1px solid #f59e0b;background:#f59e0b;color:#fff}
     .btn.alumni-tracking-action.tracked{border:1px solid var(--ln);background:#fff;color:var(--p)}
     .student-profile{display:grid;gap:12px}
@@ -239,7 +238,6 @@
                         'nama_lengkap' => $s->nama_lengkap,
                         'nisn' => $s->nisn,
                         'edit_data_url' => route('admin.alumni.edit-data', $s->id),
-                        'pdf_url' => route('admin.data-siswa.pdf', $s->id),
                     ];
                     $studentJson = json_encode($studentDetails, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
                 @endphp
@@ -284,7 +282,7 @@
                     <td style="white-space:nowrap">
                         <a href="{{ $panelUrl }}" class="btn">Lihat</a>
                         <button id="alumni-edit-{{ $s->id }}" type="button" class="btn a" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniEdit(this)">✏ Edit</button>
-                        <button type="button" class="btn o" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniPdf(this)">⬇ PDF</button>
+                        <a class="btn o" href="{{ route('admin.data-siswa.pdf', $s->id) }}" target="_blank" rel="noopener" onclick="event.stopPropagation()">⬇ PDF</a>
                         @if($isGraduated)
                             <button type="button" class="btn alumni-tracking-action {{ $s->pelacakan_count ? 'tracked' : 'pending' }}" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniEdit(this, 'tracking')" title="{{ $s->pelacakan_count ? 'Ubah pelacakan terakhir' : 'Catat kelanjutan alumni' }}">{{ $s->pelacakan_count ? 'Sudah dilacak' : 'Lacak' }}</button>
                         @endif
@@ -479,19 +477,6 @@
     @csrf
     @method('DELETE')
 </form>
-
-<div id="alumni-pdf-modal" class="alumni-modal" role="dialog" aria-modal="true" aria-labelledby="alumni-pdf-title" onclick="closeAlumniModal(event, this)">
-    <div class="alumni-modal-box">
-        <div class="alumni-modal-head">
-            <div>
-                <h3 id="alumni-pdf-title">Pratinjau dokumen cetak</h3>
-                <p data-pdf-name></p>
-            </div>
-            <button type="button" class="alumni-modal-close" aria-label="Tutup" onclick="closeAlumniModal(null, document.getElementById('alumni-pdf-modal'))">&times;</button>
-        </div>
-        <iframe id="alumni-pdf-frame" class="alumni-pdf-frame" title="Pratinjau PDF alumni" loading="lazy"></iframe>
-    </div>
-</div>
 
 @push('scripts')
 <script>
@@ -690,21 +675,9 @@ function switchAlumniEditTab(tab) {
     }
 }
 
-function openAlumniPdf(button) {
-    const data = alumniData(button);
-    if (!data) return;
-    const modal = document.getElementById('alumni-pdf-modal');
-    modal.querySelector('[data-pdf-name]').textContent = data.nama_lengkap;
-    document.getElementById('alumni-pdf-frame').src = data.pdf_url;
-    showAlumniModal(modal);
-}
-
 function closeAlumniModal(event, modal) {
     if (!modal || (event && event.target !== modal)) return;
     modal.classList.remove('on');
-    if (modal.id === 'alumni-pdf-modal') {
-        document.getElementById('alumni-pdf-frame').src = 'about:blank';
-    }
     if (!document.querySelector('.alumni-modal.on')) document.body.style.overflow = '';
 }
 
