@@ -161,6 +161,11 @@
             gap: 10px;
         }
 
+        .pdf-toolbar.options-collapsed .pdf-preset-section,
+        .pdf-toolbar.options-collapsed #filter-form {
+            display: none;
+        }
+
         .pdf-section-label {
             color: #cbd5e1;
             font-size: 11px;
@@ -1347,15 +1352,16 @@
                     <button type="button" class="btn-pdf outline" aria-label="Perbesar dokumen" title="Perbesar" onclick="changePdfZoom(0.1)">+</button>
                 </div>
 
+                <button id="pdf-options-toggle" type="button" class="btn-pdf outline" aria-controls="pdf-preset-section filter-form" aria-expanded="true" onclick="togglePdfOptions(this)">Sembunyikan pilihan</button>
                 <button type="button" class="btn-pdf primary" onclick="window.print()">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path></svg>
                     Cetak / Simpan PDF
                 </button>
-                <button type="button" class="btn-pdf danger" onclick="window.history.length > 1 ? window.history.back() : window.close()">✕ Tutup</button>
+                <button type="button" class="btn-pdf danger" onclick="closePdfPreview()">✕ Tutup</button>
             </div>
         </div>
 
-        <div class="pdf-preset-section">
+        <div id="pdf-preset-section" class="pdf-preset-section">
             <span class="pdf-section-label">Tampilan bagian dokumen:</span>
             <div class="pdf-preset-bar" role="group" aria-label="Pilihan cepat bagian dokumen">
                 <button type="button" class="btn-pdf outline {{ $isBio ? 'active' : '' }}" onclick="applyPreset('bio')">Biodata</button>
@@ -1454,6 +1460,27 @@ function changePdfZoom(amount) {
     pdfZoom = Math.min(2, Math.max(0.5, Math.round((pdfZoom + amount) * 10) / 10));
     document.getElementById('pdf-document').style.zoom = String(pdfZoom);
     document.getElementById('pdf-zoom-level').textContent = `${Math.round(pdfZoom * 100)}%`;
+}
+
+function togglePdfOptions(button) {
+    const isExpanded = button.getAttribute('aria-expanded') === 'true';
+    document.querySelector('.pdf-toolbar').classList.toggle('options-collapsed', isExpanded);
+    button.setAttribute('aria-expanded', String(!isExpanded));
+    button.textContent = isExpanded ? 'Tampilkan pilihan' : 'Sembunyikan pilihan';
+}
+
+function closePdfPreview() {
+    if (window.parent !== window) {
+        window.parent.postMessage({ type: 'josbook:close-pdf-preview' }, window.location.origin);
+        return;
+    }
+
+    if (window.history.length > 1) {
+        window.history.back();
+        return;
+    }
+
+    window.close();
 }
 
 function changePaper(size) {

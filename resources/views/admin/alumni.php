@@ -7,6 +7,10 @@
     .alumni-modal{position:fixed;inset:0;z-index:1000;display:none;place-items:center;padding:20px;background:rgba(9,24,43,.62);backdrop-filter:blur(3px)}
     .alumni-modal.on{display:grid}
     .alumni-modal-box{display:flex;flex-direction:column;width:min(980px,100%);max-height:92vh;overflow:hidden;border:1px solid #dce5ef;border-radius:20px;background:#f5f8fc;box-shadow:0 24px 80px #06172f55}
+    .alumni-pdf-modal{z-index:1200;padding:0;background:#0d1b2a;backdrop-filter:none}
+    .alumni-pdf-modal.on{display:block}
+    .alumni-pdf-modal-box{width:100%;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;background:#0d1b2a;box-shadow:none}
+    .alumni-pdf-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#0d1b2a}
     .alumni-modal-head{display:flex;align-items:center;gap:14px;padding:18px 22px;background:#fff;border-bottom:1px solid var(--ln)}
     .alumni-modal-head h3{margin:0;color:var(--p);font-size:17px}
     .alumni-modal-head p{margin:3px 0 0;color:var(--mu);font-size:12px}
@@ -88,7 +92,7 @@
     .alumni-side-form label{display:block;margin:8px 0 4px;color:var(--mu);font-size:11px;font-weight:700}
     .alumni-side-form input,.alumni-side-form select{width:100%}
     .alumni-side-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-    @media(max-width:600px){.alumni-modal{padding:8px}.alumni-modal-box{max-height:96vh;border-radius:14px}.alumni-modal-head{padding:14px}.alumni-modal-body{padding:12px}.alumni-side-panel{width:calc(100vw - 16px);height:96dvh;max-height:calc(100dvh - 16px);border-radius:14px}.alumni-detail-grid,.alumni-form-grid,.student-profile-grid{grid-template-columns:1fr}.student-profile-identity{align-items:flex-start;padding:13px}.student-profile-identity h4{font-size:15px}}
+    @media(max-width:600px){.alumni-modal{padding:8px}.alumni-pdf-modal{padding:0}.alumni-pdf-modal-box{max-height:none;border-radius:0}.alumni-modal-box{max-height:96vh;border-radius:14px}.alumni-modal-head{padding:14px}.alumni-modal-body{padding:12px}.alumni-side-panel{width:calc(100vw - 16px);height:96dvh;max-height:calc(100dvh - 16px);border-radius:14px}.alumni-detail-grid,.alumni-form-grid,.student-profile-grid{grid-template-columns:1fr}.student-profile-identity{align-items:flex-start;padding:13px}.student-profile-identity h4{font-size:15px}}
 </style>
 @endpush
 
@@ -146,6 +150,9 @@
 <form method="GET" action="{{ route('admin.alumni') }}">
     <div class="bar" style="background:#fff;padding:14px 18px;border-radius:14px;border:1px solid var(--admin-border);box-shadow:0 2px 8px rgba(15,23,42,0.04);margin-bottom:16px">
         <select name="aj" onchange="this.form.submit()">
+            @if(!array_key_exists($aj, $types))
+                <option value="{{ $aj }}" selected>Pindah/Keluar (semua status)</option>
+            @endif
             @foreach($types as $value => $label)
             <option value="{{ $value }}" {{ $aj === $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
@@ -238,6 +245,7 @@
                         'nama_lengkap' => $s->nama_lengkap,
                         'nisn' => $s->nisn,
                         'edit_data_url' => route('admin.alumni.edit-data', $s->id),
+                        'pdf_url' => route('admin.data-siswa.pdf', $s->id),
                     ];
                     $studentJson = json_encode($studentDetails, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
                 @endphp
@@ -282,7 +290,7 @@
                     <td style="white-space:nowrap">
                         <a href="{{ $panelUrl }}" class="btn">Lihat</a>
                         <button id="alumni-edit-{{ $s->id }}" type="button" class="btn a" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniEdit(this)">✏ Edit</button>
-                        <a class="btn o" href="{{ route('admin.data-siswa.pdf', $s->id) }}" target="_blank" rel="noopener" onclick="event.stopPropagation()">⬇ PDF</a>
+                        <button type="button" class="btn o" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniPdf(this)">⬇ PDF</button>
                         @if($isGraduated)
                             <button type="button" class="btn alumni-tracking-action {{ $s->pelacakan_count ? 'tracked' : 'pending' }}" data-alumni="{{ $studentJson }}" onclick="event.stopPropagation();openAlumniEdit(this, 'tracking')" title="{{ $s->pelacakan_count ? 'Ubah pelacakan terakhir' : 'Catat kelanjutan alumni' }}">{{ $s->pelacakan_count ? 'Sudah dilacak' : 'Lacak' }}</button>
                         @endif
@@ -477,6 +485,12 @@
     @csrf
     @method('DELETE')
 </form>
+
+<div id="alumni-pdf-modal" class="alumni-modal alumni-pdf-modal" role="dialog" aria-modal="true" aria-label="Pratinjau PDF alumni">
+    <div class="alumni-modal-box alumni-pdf-modal-box">
+        <iframe id="alumni-pdf-frame" class="alumni-pdf-frame" title="Pratinjau PDF alumni"></iframe>
+    </div>
+</div>
 
 @push('scripts')
 <script>
@@ -678,8 +692,26 @@ function switchAlumniEditTab(tab) {
 function closeAlumniModal(event, modal) {
     if (!modal || (event && event.target !== modal)) return;
     modal.classList.remove('on');
+    if (modal.id === 'alumni-pdf-modal') {
+        document.getElementById('alumni-pdf-frame').src = 'about:blank';
+    }
     if (!document.querySelector('.alumni-modal.on')) document.body.style.overflow = '';
 }
+
+function openAlumniPdf(button) {
+    const data = alumniData(button);
+    if (!data) return;
+    document.getElementById('alumni-pdf-frame').src = data.pdf_url;
+    showAlumniModal(document.getElementById('alumni-pdf-modal'));
+}
+
+window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin || !event.data || event.data.type !== 'josbook:close-pdf-preview') {
+        return;
+    }
+
+    closeAlumniModal(null, document.getElementById('alumni-pdf-modal'));
+});
 
 function closeAlumniSidePanel(event) {
     const panel = document.getElementById('alumni-side-panel');

@@ -3063,6 +3063,46 @@ class ImportStudentMatchingTest extends TestCase
         $this->assertSame([], array_values(array_intersect($activeIds, $alumniIds)));
     }
 
+    public function test_alumni_status_filter_separates_graduation_and_each_exit_status(): void
+    {
+        DB::table('siswa_riwayat_kelas')->delete();
+        DB::table('siswa_biodata')->delete();
+
+        $this->import('siswa', [
+            ['nisn' => '0000000411', 'nama' => 'Siswa Lulus Filter', 'kelas' => 'XII-1', 'status' => 'Lulus', 'tahun_lulus' => '2025'],
+            ['nisn' => '0000000412', 'nama' => 'Siswa Pindah Filter', 'kelas' => 'X-1', 'status' => 'Pindah keluar'],
+            ['nisn' => '0000000413', 'nama' => 'Siswa Keluar Filter', 'kelas' => 'X-1', 'status' => 'Keluar'],
+            ['nisn' => '0000000414', 'nama' => 'Siswa Meninggal Filter', 'kelas' => 'X-1', 'status' => 'Meninggal dunia'],
+            ['nisn' => '0000000415', 'nama' => 'Siswa Aktif Filter', 'kelas' => 'X-1', 'status' => 'Aktif'],
+        ])->assertOk();
+
+        $this->withMiddleware();
+        $filterOptions = $this->actingAs($this->admin)
+            ->get(route('admin.alumni'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(1, preg_match('/<select name="aj"[^>]*>(.*?)<\\/select>/s', $filterOptions, $statusFilter));
+        foreach (['Lulus', 'Pindah keluar', 'Keluar', 'Meninggal dunia'] as $status) {
+            $this->assertStringContainsString('>'.$status.'</option>', $statusFilter[1]);
+        }
+        $this->assertStringNotContainsString('Aktif', $statusFilter[1]);
+
+        foreach ([
+            'Alumni (Lulus)' => 'Siswa Lulus Filter',
+            'Pindah keluar' => 'Siswa Pindah Filter',
+            'Keluar' => 'Siswa Keluar Filter',
+            'Meninggal dunia' => 'Siswa Meninggal Filter',
+        ] as $status => $studentName) {
+            $this->get(route('admin.alumni', ['aj' => $status]))
+                ->assertOk()
+                ->assertViewHas('alumni', function ($alumni) use ($studentName): bool {
+                    return $alumni->total() === 1
+                        && $alumni->getCollection()->first()->nama_lengkap === $studentName;
+                });
+        }
+    }
+
     public function test_alumni_export_downloads_a_formatted_workbook_with_text_identifiers(): void
     {
         $this->makeGraduatedAlumni(1, '2025', 1);
