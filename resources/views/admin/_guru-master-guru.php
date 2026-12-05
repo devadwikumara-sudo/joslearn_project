@@ -17,12 +17,7 @@
     </div>
 </div>
 
-@if(session('sandi_sementara'))
-<div class="note ok" style="margin-bottom:14px">
-    🔑 Sandi sementara untuk <b>{{ session('sandi_sementara.username') }}</b> (hanya ditampilkan sekali ini):
-    <code style="font-size:14px;font-weight:800;padding:2px 8px;background:#dcfce7;border-radius:6px;margin:0 4px">{{ session('sandi_sementara.password') }}</code>. Berikan kepada guru bersangkutan secara aman.
-</div>
-@endif
+@include('admin._sandi-sementara-modal')
 
 <div class="note" style="margin-bottom:14px">
     ℹ <b>Hak Akses:</b> Guru mapel berwenang mengedit nilai pada mata pelajaran di kelas yang diajarnya. Wali kelas berwenang memproses kenaikan kelas, kehadiran, dan ekstrakurikuler pada kelasnya. Seorang guru dapat memegang kedua peran sekaligus.

@@ -9,11 +9,11 @@ use App\Models\Guru\GuruBiodata;
 use App\Models\SekolahKelas;
 use App\Models\SekolahMapel;
 use App\Models\SekolahTahunAjaran;
+use App\Services\BuatSandiSementara;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class DataGuruController extends Controller
@@ -236,7 +236,7 @@ class DataGuruController extends Controller
         return redirect()->route('admin.guru-master', ['tab' => 'guru'])->with('success', "Guru {$nama} berhasil dipindahkan ke Tempat Sampah.");
     }
 
-    public function buatAkun(int $id, Request $request)
+    public function buatAkun(int $id, Request $request, BuatSandiSementara $buatSandiSementara)
     {
         $guru = GuruBiodata::whereNull('deleted_at')->findOrFail($id);
         if (! $guru->nip) {
@@ -251,7 +251,7 @@ class DataGuruController extends Controller
             return back()->with('error', 'Email guru sudah digunakan oleh akun lain.');
         }
 
-        $sandiSementara = Str::password(16);
+        $sandiSementara = $buatSandiSementara->acak(16);
 
         DB::transaction(function () use ($guru, $request, $sandiSementara): void {
             $guruTerkunci = GuruBiodata::whereNull('deleted_at')->lockForUpdate()->findOrFail($guru->id);
@@ -292,7 +292,7 @@ class DataGuruController extends Controller
         return redirect()->route('admin.guru-master', ['tab' => 'guru'])->with('success', "Akun untuk {$guru->nama} berhasil dibuat.");
     }
 
-    public function resetSandi(int $id, Request $request)
+    public function resetSandi(int $id, Request $request, BuatSandiSementara $buatSandiSementara)
     {
         $guru = GuruBiodata::whereNull('deleted_at')->findOrFail($id);
         $akun = $guru->akun;
@@ -300,13 +300,11 @@ class DataGuruController extends Controller
             return back()->with('error', 'Guru ini belum memiliki akun.');
         }
 
-        $sandiSementara = Str::password(16);
+        $sandiSementara = $buatSandiSementara->acak(16);
 
-        $akunTerkunci = DB::transaction(function () use ($guru, $akun, $request, $sandiSementara): Pengguna {
+        DB::transaction(function () use ($guru, $akun, $request, $buatSandiSementara, $sandiSementara): void {
             $akunTerkunci = Pengguna::where('guru_id', $guru->id)->whereKey($akun->id)->lockForUpdate()->firstOrFail();
-            $akunTerkunci->password = Hash::make($sandiSementara);
-            $akunTerkunci->wajib_ganti_password = true;
-            $akunTerkunci->save();
+            $buatSandiSementara->simpan($akunTerkunci, $sandiSementara, true);
 
             CatatanAktivitas::create([
                 'pengguna_id' => auth()->id(),
@@ -317,12 +315,10 @@ class DataGuruController extends Controller
                 'objek_id' => $guru->id,
                 'alamat_ip' => $request->ip(),
             ]);
-
-            return $akunTerkunci;
         });
 
         session()->flash('sandi_sementara', [
-            'username' => $akunTerkunci->username,
+            'username' => $akun->username,
             'password' => $sandiSementara,
         ]);
 

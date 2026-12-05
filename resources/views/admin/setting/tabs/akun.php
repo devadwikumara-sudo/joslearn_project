@@ -21,13 +21,7 @@
 @endpush
 
 <div class="card">
-    @if(session('sandi_sementara'))
-        <div class="note ok" role="status" style="margin-bottom:14px">
-            Sandi sementara untuk <b>{{ session('sandi_sementara.username') }}</b> (hanya ditampilkan sekali):
-            <code style="font-size:14px;font-weight:800;padding:2px 8px;background:#dcfce7;border-radius:6px;margin:0 4px">{{ session('sandi_sementara.password') }}</code>
-            Sampaikan kepada admin terkait secara aman.
-        </div>
-    @endif
+    @include('admin._sandi-sementara-modal')
 
     <div class="bar" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
         <div>

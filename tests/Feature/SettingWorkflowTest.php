@@ -311,7 +311,9 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('Akun Siswa Mobile')
             ->assertSee('Siswa Terdaftar')
             ->assertSee('1234567890')
-            ->assertSee('siswa@example.test');
+            ->assertSee('siswa@example.test')
+            ->assertDontSee('josbook-sandi-sementara-dialog')
+            ->assertDontSee('js/josbook-sandi-sementara.js');
     }
 
     public function test_admin_account_reset_requires_the_current_password(): void
@@ -470,6 +472,26 @@ class SettingWorkflowTest extends TestCase
             ->where('aksi', 'reset_sandi_admin_oleh_admin')
             ->value('keterangan');
         $this->assertFalse(str_contains($keteranganLog, $sandiSementara), 'Temporary passwords must not be logged.');
+
+        $halamanDenganSandi = $this->get(route('admin.setting', ['tab' => 'akun']))
+            ->assertOk()
+            ->assertSee('<dialog', false)
+            ->assertSee('id="josbook-sandi-sementara-dialog"', false)
+            ->assertSee('role="alertdialog"', false)
+            ->assertSee('js/josbook-sandi-sementara.js', false)
+            ->assertDontSee('class="note ok"');
+        self::assertTrue(
+            str_contains($halamanDenganSandi->getContent(), $sandiSementara),
+            'The temporary password should appear in the one-time dialog.'
+        );
+
+        $halamanDimuatUlang = $this->get(route('admin.setting', ['tab' => 'akun']))
+            ->assertOk()
+            ->assertDontSee('id="josbook-sandi-sementara-dialog"', false);
+        self::assertFalse(
+            str_contains($halamanDimuatUlang->getContent(), $sandiSementara),
+            'The temporary password should not appear after its one-time flash is consumed.'
+        );
     }
 
     public function test_admin_can_update_account_name_and_email_and_profile_menu_hides_password_link(): void

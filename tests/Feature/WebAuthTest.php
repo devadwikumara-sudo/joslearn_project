@@ -385,6 +385,7 @@ class WebAuthTest extends TestCase
 
     public function test_admin_can_create_a_teacher_account_with_one_time_temporary_password(): void
     {
+        $this->createGuruMasterSchema();
         $admin = $this->buatAkunReset();
         $guru = $this->buatBiodataGuru('1987654321', 'Guru Contoh', 'guru@example.test');
 
@@ -403,10 +404,43 @@ class WebAuthTest extends TestCase
             return $kredensial['username'] === $akun->username
                 && Hash::check($kredensial['password'], $akun->password);
         });
+
+        $sandiSementara = $response->getSession()->get('sandi_sementara.password');
+        $keteranganLog = DB::table('catatan_aktivitas')->where('aksi', 'buat_akun_guru')->value('keterangan');
+        self::assertFalse(str_contains($keteranganLog, $sandiSementara), 'Temporary passwords must not be logged.');
+
+        $halamanDenganSandi = $this->get(route('admin.guru-master', ['tab' => 'guru']))
+            ->assertOk()
+            ->assertSee('id="josbook-sandi-sementara-dialog"', false)
+            ->assertSee('js/josbook-sandi-sementara.js', false)
+            ->assertDontSee('class="note ok"');
+        self::assertTrue(
+            str_contains($halamanDenganSandi->getContent(), $sandiSementara),
+            'The temporary password should appear in the one-time dialog.'
+        );
+
+        $halamanDimuatUlang = $this->get(route('admin.guru-master', ['tab' => 'guru']))
+            ->assertOk()
+            ->assertDontSee('id="josbook-sandi-sementara-dialog"', false);
+        self::assertFalse(
+            str_contains($halamanDimuatUlang->getContent(), $sandiSementara),
+            'The temporary password should not appear after its one-time flash is consumed.'
+        );
     }
 
     public function test_admin_can_reset_teacher_password_and_requires_password_change(): void
     {
+        $this->createGuruMasterSchema();
+        config(['session.driver' => 'database', 'session.table' => 'sessions']);
+        Schema::create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+
         $admin = $this->buatAkunReset();
         $guru = $this->buatBiodataGuru('1987654321', 'Guru Contoh', 'guru@example.test');
         $akun = Pengguna::create([
@@ -416,7 +450,28 @@ class WebAuthTest extends TestCase
             'password' => Hash::make('PasswordLama123'),
             'aktif' => true,
             'guru_id' => $guru->id,
+            'remember_token' => 'remember-token-lama',
         ]);
+        $akunGuruLain = Pengguna::create([
+            'peran' => 'guru',
+            'username' => 'guru-lain',
+            'email' => 'guru-lain@example.test',
+            'password' => Hash::make('PasswordLama123'),
+            'aktif' => true,
+            'remember_token' => 'remember-token-guru-lain',
+        ]);
+        foreach ([
+            ['id' => 'guru-target-sesi-1', 'user_id' => $akun->id],
+            ['id' => 'guru-target-sesi-2', 'user_id' => $akun->id],
+            ['id' => 'guru-lain-sesi', 'user_id' => $akunGuruLain->id],
+        ] as $sesi) {
+            DB::table('sessions')->insert($sesi + [
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'test',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
 
         $response = $this->actingAs($admin)
             ->post(route('admin.data-guru.reset-sandi', $guru->id))
@@ -426,11 +481,36 @@ class WebAuthTest extends TestCase
         $akun->refresh();
         $this->assertTrue($akun->wajib_ganti_password);
         $this->assertFalse(Hash::check('PasswordLama123', $akun->password));
+        $this->assertNotSame('remember-token-lama', $akun->getRememberToken());
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $akun->id)->count());
+        $this->assertDatabaseHas('sessions', ['id' => 'guru-lain-sesi', 'user_id' => $akunGuruLain->id]);
         $this->assertSame('reset_sandi_guru', DB::table('catatan_aktivitas')->value('aksi'));
         $response->assertSessionHas('sandi_sementara', function (array $kredensial) use ($akun): bool {
             return $kredensial['username'] === $akun->username
                 && Hash::check($kredensial['password'], $akun->password);
         });
+
+        $sandiSementara = $response->getSession()->get('sandi_sementara.password');
+        $keteranganLog = DB::table('catatan_aktivitas')->where('aksi', 'reset_sandi_guru')->value('keterangan');
+        self::assertFalse(str_contains($keteranganLog, $sandiSementara), 'Temporary passwords must not be logged.');
+
+        $halamanDenganSandi = $this->get(route('admin.guru-master', ['tab' => 'guru']))
+            ->assertOk()
+            ->assertSee('id="josbook-sandi-sementara-dialog"', false)
+            ->assertSee('js/josbook-sandi-sementara.js', false)
+            ->assertDontSee('class="note ok"');
+        self::assertTrue(
+            str_contains($halamanDenganSandi->getContent(), $sandiSementara),
+            'The temporary password should appear in the one-time dialog.'
+        );
+
+        $halamanDimuatUlang = $this->get(route('admin.guru-master', ['tab' => 'guru']))
+            ->assertOk()
+            ->assertDontSee('id="josbook-sandi-sementara-dialog"', false);
+        self::assertFalse(
+            str_contains($halamanDimuatUlang->getContent(), $sandiSementara),
+            'The temporary password should not appear after its one-time flash is consumed.'
+        );
     }
 
     public function test_teacher_cannot_create_or_reset_teacher_accounts(): void
@@ -1000,6 +1080,38 @@ class WebAuthTest extends TestCase
             'aktif' => true,
             'wajib_ganti_password' => $wajibGantiPassword,
         ]);
+    }
+
+    private function createGuruMasterSchema(): void
+    {
+        Schema::create('sekolah_tahun_ajaran', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama');
+            $table->boolean('sedang_berjalan')->default(false);
+        });
+        Schema::create('sekolah_kelas', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama');
+            $table->string('tingkat')->nullable();
+        });
+        Schema::create('sekolah_mapel', function (Blueprint $table): void {
+            $table->id();
+            $table->string('kode');
+            $table->string('nama');
+        });
+        Schema::create('guru_wali_kelas', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->unsignedBigInteger('kelas_id');
+            $table->unsignedBigInteger('guru_id');
+        });
+        Schema::create('guru_mengajar', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->unsignedBigInteger('kelas_id');
+            $table->unsignedBigInteger('mapel_id');
+            $table->unsignedBigInteger('guru_id');
+        });
     }
 
     private function buatBiodataGuru(string $nip, string $nama, ?string $email = null): GuruBiodata
