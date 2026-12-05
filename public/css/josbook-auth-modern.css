@@ -382,6 +382,13 @@ body {
     transition: color 0.2s;
 }
 
+.jb-edu-input-icon.clickable[type="button"] {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+}
+
 .jb-edu-input-icon.clickable:hover {
     color: #ffffff;
 }
