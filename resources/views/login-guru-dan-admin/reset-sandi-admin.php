@@ -60,15 +60,25 @@
                                 </label>
                                 <label>
                                     <span class="jb-edu-label">Kode Rahasia Sekolah</span>
-                                    <input class="jb-edu-input" name="admin_registration_code" type="password" autocomplete="off" required>
+                                    <input id="admin-registration-code" class="jb-edu-input" name="admin_registration_code" type="password" autocomplete="off" required>
                                 </label>
                                 <label>
                                     <span class="jb-edu-label">Sandi Baru</span>
-                                    <input class="jb-edu-input" name="password" type="password" autocomplete="new-password" minlength="8" required>
+                                    <div class="jb-edu-input-wrap">
+                                        <input id="admin-new-password" class="jb-edu-input" name="password" type="password" autocomplete="new-password" minlength="8" required>
+                                        <button class="jb-edu-input-icon clickable" type="button" aria-label="Tampilkan sandi baru" aria-controls="admin-new-password" aria-pressed="false" onclick="togglePassword('admin-new-password', this)">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
                                 </label>
                                 <label>
                                     <span class="jb-edu-label">Konfirmasi Sandi Baru</span>
-                                    <input class="jb-edu-input" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+                                    <div class="jb-edu-input-wrap">
+                                        <input id="admin-password-confirmation" class="jb-edu-input" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+                                        <button class="jb-edu-input-icon clickable" type="button" aria-label="Tampilkan konfirmasi sandi baru" aria-controls="admin-password-confirmation" aria-pressed="false" onclick="togglePassword('admin-password-confirmation', this)">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
                                 </label>
                                 <button class="jb-edu-btn" type="submit">Reset Sandi</button>
                             </div>
@@ -93,5 +103,26 @@
             </footer>
         </div>
     </div>
+    <script>
+        function togglePassword(id, button) {
+            const input = document.getElementById(id);
+            if (!input) {
+                return;
+            }
+
+            const isVisible = input.type === 'password';
+            input.type = isVisible ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(isVisible));
+            button.setAttribute(
+                'aria-label',
+                isVisible
+                    ? (id === 'admin-new-password' ? 'Sembunyikan sandi baru' : 'Sembunyikan konfirmasi sandi baru')
+                    : (id === 'admin-new-password' ? 'Tampilkan sandi baru' : 'Tampilkan konfirmasi sandi baru')
+            );
+            button.innerHTML = isVisible
+                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
+                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+        }
+    </script>
 </body>
 </html>
