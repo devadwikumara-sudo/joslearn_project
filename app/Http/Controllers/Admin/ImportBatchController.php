@@ -1734,15 +1734,54 @@ class ImportBatchController extends Controller
                 continue;
             }
 
-            $date = Carbon::createFromFormat('!Y-m-d', $data[$field]);
-            if ($date !== false && $date->greaterThan($today)) {
+            $parseImportDate = static function ($value): ?\Carbon\Carbon {
+                if ($value === null || $value === '') {
+                    return null;
+                }
+
+                $raw = trim((string) $value);
+                if ($raw === '') {
+                    return null;
+                }
+
+                $bulanIndo = [
+                    'januari' => '01', 'februari' => '02', 'maret' => '03', 'april' => '04',
+                    'mei' => '05', 'juni' => '06', 'juli' => '07', 'agustus' => '08',
+                    'september' => '09', 'oktober' => '10', 'november' => '11', 'desember' => '12',
+                ];
+
+                try {
+                    if (preg_match('/^(\d{1,2})\s+([[:alpha:]]+)\s+(\d{4})$/u', $raw, $m)) {
+                        $bulan = $bulanIndo[mb_strtolower($m[2], 'UTF-8')] ?? null;
+                        if ($bulan !== null) {
+                            $hari = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+                            return \Carbon\Carbon::createFromFormat('!Y-m-d', "{$m[3]}-{$bulan}-{$hari}");
+                        }
+                    }
+
+                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+                        return \Carbon\Carbon::createFromFormat('!Y-m-d', $raw);
+                    }
+
+                    if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $raw)) {
+                        return \Carbon\Carbon::createFromFormat('!d/m/Y', $raw);
+                    }
+
+                    return \Carbon\Carbon::parse($raw);
+                } catch (\Throwable $e) {
+                    return null;
+                }
+            };
+
+            $date = $parseImportDate($data[$field] ?? null);
+            if ($date !== null && $date->greaterThan($today)) {
                 $warnings[] = "{$label} berada di masa depan.";
             }
         }
 
-        if ($data['tanggal_lahir'] !== null) {
-            $birthDate = Carbon::createFromFormat('!Y-m-d', $data['tanggal_lahir']);
-            if ($birthDate !== false && $birthDate->lessThanOrEqualTo($today) && $birthDate->diffInYears($today) > 120) {
+        if (($data['tanggal_lahir'] ?? null) !== null) {
+            $birthDate = $parseImportDate($data['tanggal_lahir']);
+            if ($birthDate !== null && $birthDate->lessThanOrEqualTo($today) && $birthDate->diffInYears($today) > 120) {
                 $warnings[] = 'Usia berdasarkan tanggal lahir melebihi 120 tahun.';
             }
         }
