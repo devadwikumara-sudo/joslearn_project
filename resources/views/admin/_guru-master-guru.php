@@ -1,3 +1,18 @@
+@push('styles')
+<style>
+    .guru-list-toolbar{gap:10px;flex-wrap:wrap}
+    .guru-search-form{display:flex;align-items:center;gap:8px;margin-left:auto}
+    .guru-search-form input{width:min(280px,30vw);min-width:180px}
+    .guru-table-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+    .guru-table-scroll::-webkit-scrollbar{display:none}
+    .guru-horizontal-scrollbar{position:fixed;z-index:900;bottom:10px;display:none;height:18px;overflow-x:auto;overflow-y:hidden;border:1px solid #cbd5e1;border-radius:999px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.18);scrollbar-color:#64748b #e2e8f0;scrollbar-width:thin}
+    .guru-horizontal-scrollbar:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+    .guru-horizontal-scrollbar>div{height:1px}
+    .guru-list-row:hover{background:#f3f7fc}
+    @media(max-width:700px){.guru-list-toolbar{align-items:flex-start}.guru-search-form{order:3;width:100%;margin-left:0}.guru-search-form input{width:auto;min-width:0;flex:1}}
+</style>
+@endpush
+
 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
     <div>
         <h3 style="margin:0;font-size:18px">Data Tenaga Pendidik &amp; Kependidikan</h3>
@@ -28,16 +43,23 @@
 
 {{-- Card Daftar Guru --}}
 <div class="card">
-    <div class="bar" style="margin-bottom:12px">
+    <div class="bar guru-list-toolbar" style="margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:8px">
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
             <b>Daftar Tenaga Pendidik</b>
         </div>
-        <span class="sp"></span>
+        <form method="GET" action="{{ route('admin.guru-master') }}" class="guru-search-form" role="search">
+            <input type="hidden" name="tab" value="guru">
+            <input type="search" name="q" value="{{ $search }}" placeholder="Cari nama / NIP / NUPTK" maxlength="100" aria-label="Cari nama, NIP, atau NUPTK guru">
+            <button type="submit" class="btn">🔍 Cari</button>
+            @if($search !== '')
+                <a href="{{ route('admin.guru-master', ['tab' => 'guru']) }}" class="btn o">Reset</a>
+            @endif
+        </form>
         <button type="button" class="btn a" onclick="toggleModalGuru(true)">+ Tambah Guru Baru</button>
     </div>
 
-    <div class="tw">
+    <div id="guru-table-scroll" class="tw guru-table-scroll">
         <table>
             <thead>
                 <tr>
@@ -63,7 +85,7 @@
                     $mapelNames = $isMengajar ? $g->mengajar->pluck('mapel.nama')->unique()->filter()->implode(', ') : '-';
                     $kelasAjarNames = $isMengajar ? $g->mengajar->pluck('kelas.nama')->unique()->filter()->implode(', ') : '-';
                 @endphp
-                <tr>
+                <tr class="guru-list-row">
                     <td>
                         <div style="display:flex;align-items:center;gap:10px">
                             <div style="width:34px;height:34px;border-radius:10px;background:var(--admin-primary-lighter);color:var(--admin-primary);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0">
@@ -131,13 +153,20 @@
                 <tr>
                     <td colspan="9" style="text-align:center;padding:36px;color:var(--mu)">
                         <div style="font-size:32px;margin-bottom:8px">👨‍🏫</div>
-                        <div style="font-size:14px;font-weight:600">Belum ada data guru tersimpan.</div>
-                        <p class="sub" style="margin:4px 0 0">Klik tombol <b>+ Tambah Guru Baru</b> untuk mendaftarkan tenaga pendidik.</p>
+                        @if($search !== '')
+                            <div style="font-size:14px;font-weight:600">Tidak ada guru yang cocok dengan pencarian.</div>
+                        @else
+                            <div style="font-size:14px;font-weight:600">Belum ada data guru tersimpan.</div>
+                            <p class="sub" style="margin:4px 0 0">Klik tombol <b>+ Tambah Guru Baru</b> untuk mendaftarkan tenaga pendidik.</p>
+                        @endif
                     </td>
                 </tr>
                 @endforelse
             </tbody>
         </table>
+    </div>
+    <div id="guru-horizontal-scrollbar" class="guru-horizontal-scrollbar" tabindex="0" role="region" aria-label="Geser tabel Tenaga Pendidik secara horizontal" aria-controls="guru-table-scroll">
+        <div aria-hidden="true"></div>
     </div>
 </div>
 
@@ -286,6 +315,50 @@
 
 @push('scripts')
 <script>
+const guruTableScroll = document.getElementById('guru-table-scroll');
+const guruTable = guruTableScroll?.querySelector('table');
+const guruHorizontalScrollbar = document.getElementById('guru-horizontal-scrollbar');
+const guruHorizontalScrollbarSpacer = guruHorizontalScrollbar?.firstElementChild;
+
+if (guruTableScroll && guruTable && guruHorizontalScrollbar && guruHorizontalScrollbarSpacer) {
+    document.body.append(guruHorizontalScrollbar);
+
+    const updateGuruHorizontalScrollbar = () => {
+        const bounds = guruTableScroll.getBoundingClientRect();
+        const left = Math.max(bounds.left, 0);
+        const right = Math.min(bounds.right, window.innerWidth);
+        const hasHorizontalOverflow = guruTable.scrollWidth > guruTableScroll.clientWidth + 1;
+        const isTableVisible = bounds.bottom > 0 && bounds.top < window.innerHeight && right > left;
+
+        if (!hasHorizontalOverflow || !isTableVisible) {
+            guruHorizontalScrollbar.style.display = 'none';
+            return;
+        }
+
+        guruHorizontalScrollbar.style.left = `${left}px`;
+        guruHorizontalScrollbar.style.width = `${right - left}px`;
+        guruHorizontalScrollbarSpacer.style.width = `${guruTable.scrollWidth}px`;
+        guruHorizontalScrollbar.style.display = 'block';
+        guruHorizontalScrollbar.scrollLeft = guruTableScroll.scrollLeft;
+    };
+
+    guruHorizontalScrollbar.addEventListener('scroll', () => {
+        if (guruTableScroll.scrollLeft !== guruHorizontalScrollbar.scrollLeft) {
+            guruTableScroll.scrollLeft = guruHorizontalScrollbar.scrollLeft;
+        }
+    });
+
+    guruTableScroll.addEventListener('scroll', () => {
+        if (guruHorizontalScrollbar.scrollLeft !== guruTableScroll.scrollLeft) {
+            guruHorizontalScrollbar.scrollLeft = guruTableScroll.scrollLeft;
+        }
+    });
+
+    window.addEventListener('scroll', updateGuruHorizontalScrollbar, { passive: true });
+    window.addEventListener('resize', updateGuruHorizontalScrollbar);
+    updateGuruHorizontalScrollbar();
+}
+
 var nextTeachingAssignmentIndex = 0;
 
 function toggleModalGuru(show) {

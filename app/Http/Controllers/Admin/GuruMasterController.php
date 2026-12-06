@@ -18,11 +18,25 @@ class GuruMasterController extends Controller
         abort_unless(is_string($tab) && in_array($tab, ['guru', 'kelas', 'mapel'], true), 404);
 
         if ($tab === 'guru') {
+            $validated = $request->validate([
+                'q' => ['nullable', 'string', 'max:100'],
+            ]);
+            $search = trim($validated['q'] ?? '');
+
             $tahunAjaranAktif = SekolahTahunAjaran::where('sedang_berjalan', 1)->first()
                 ?? SekolahTahunAjaran::latest('id')->first();
             $tahunAjaranAktifId = $tahunAjaranAktif?->id ?? 0;
 
-            $guruList = GuruBiodata::whereNull('deleted_at')
+            $guruQuery = GuruBiodata::whereNull('deleted_at');
+            if ($search !== '') {
+                $guruQuery->where(function ($query) use ($search): void {
+                    $query->where('nama', 'like', "%{$search}%")
+                        ->orWhere('nip', 'like', "%{$search}%")
+                        ->orWhere('nuptk', 'like', "%{$search}%");
+                });
+            }
+
+            $guruList = $guruQuery
                 ->with([
                     'akun',
                     'waliKelas' => fn ($query) => $query->where('tahun_ajaran_id', $tahunAjaranAktifId)->with('kelas'),
@@ -30,9 +44,13 @@ class GuruMasterController extends Controller
                 ])
                 ->get();
 
-            $totalGuru = $guruList->count();
-            $totalGuruMapel = $guruList->filter(fn ($guru) => $guru->mengajar && $guru->mengajar->count() > 0)->count();
-            $totalWaliKelas = $guruList->filter(fn ($guru) => $guru->waliKelas && $guru->waliKelas->count() > 0)->count();
+            $totalGuru = GuruBiodata::whereNull('deleted_at')->count();
+            $totalGuruMapel = GuruBiodata::whereNull('deleted_at')
+                ->whereHas('mengajar', fn ($query) => $query->where('tahun_ajaran_id', $tahunAjaranAktifId))
+                ->count();
+            $totalWaliKelas = GuruBiodata::whereNull('deleted_at')
+                ->whereHas('waliKelas', fn ($query) => $query->where('tahun_ajaran_id', $tahunAjaranAktifId))
+                ->count();
 
             $kelasList = SekolahKelas::pluck('nama')->toArray();
             if (empty($kelasList)) {
@@ -58,6 +76,7 @@ class GuruMasterController extends Controller
 
             return view('admin.guru-master', compact(
                 'tab',
+                'search',
                 'guruList',
                 'totalGuru',
                 'totalGuruMapel',

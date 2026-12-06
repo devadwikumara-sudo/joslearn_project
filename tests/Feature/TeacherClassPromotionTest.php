@@ -1691,6 +1691,35 @@ class TeacherClassPromotionTest extends TestCase
             ->assertSee('penugasan_mengajar[');
     }
 
+    public function test_teacher_list_can_be_searched_by_name_nip_and_nuptk(): void
+    {
+        $this->seedPromotionData();
+        $teacherId = $this->createTeacher('Ardi Surya Purnama', '198504122019031002');
+        DB::table('guru_biodata')->where('id', $teacherId)->update(['nuptk' => '1234567890123456']);
+        $this->createTeacher('Budi Santoso', '198501152010011002');
+        $admin = $this->createUser('admin', 'admin', null);
+
+        $this->actingAs($admin)
+            ->get(route('admin.guru-master', ['tab' => 'guru', 'q' => 'Ardi Surya']))
+            ->assertOk()
+            ->assertSee('Ardi Surya Purnama')
+            ->assertDontSee('198501152010011002');
+
+        $this->get(route('admin.guru-master', ['tab' => 'guru', 'q' => '198504122019031002']))
+            ->assertOk()
+            ->assertSee('Ardi Surya Purnama')
+            ->assertDontSee('198501152010011002');
+
+        $this->get(route('admin.guru-master', ['tab' => 'guru', 'q' => '1234567890123456']))
+            ->assertOk()
+            ->assertSee('Ardi Surya Purnama')
+            ->assertDontSee('198501152010011002');
+
+        $this->get(route('admin.guru-master', ['tab' => 'guru', 'q' => 'Tidak Ada Guru']))
+            ->assertOk()
+            ->assertSee('Tidak ada guru yang cocok dengan pencarian.');
+    }
+
     public function test_teacher_edit_form_uses_the_application_base_path_for_updates(): void
     {
         $this->seedPromotionData();
