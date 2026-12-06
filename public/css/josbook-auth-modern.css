@@ -463,6 +463,104 @@ body {
     transform: translateY(0);
 }
 
+.jb-reset-panel .jb-edu-subtitle {
+    margin-bottom: 14px;
+}
+
+.jb-reset-steps {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 18px;
+    padding: 16px 18px;
+    list-style: none;
+    background: rgba(6, 21, 45, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 16px;
+}
+
+.jb-reset-steps li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    color: #ffffff;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.jb-reset-steps li > svg {
+    flex: 0 0 20px;
+    color: var(--jb-sky-300);
+}
+
+.jb-reset-step-number {
+    display: inline-flex;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--jb-sky-300);
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.jb-reset-actions {
+    display: grid;
+    gap: 12px;
+}
+
+.jb-reset-action {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 9999px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.jb-reset-action-primary {
+    margin-top: 0;
+    background: #075985;
+}
+
+.jb-reset-action-primary:hover {
+    background: #0c4a6e;
+}
+
+.jb-reset-action-secondary {
+    border: 1px solid var(--jb-sky-300);
+    background: rgba(6, 21, 45, 0.76);
+    color: #ffffff;
+}
+
+.jb-reset-action-secondary:hover {
+    background: rgba(15, 44, 89, 0.96);
+}
+
+.jb-reset-action:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.jb-reset-admin-note {
+    margin: -6px 0 0;
+    color: #f1f5f9;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+}
+
 .jb-edu-footer-text {
     font-size: 13.5px;
     color: rgba(255, 255, 255, 0.88);
@@ -926,6 +1024,11 @@ body {
     .jb-auth-body .wft {
         margin-top: 12px;
     }
+}
+
+.jb-reset-page .jb-edu-footer-badges {
+    flex-wrap: wrap;
+    row-gap: 8px;
 }
 
 /* Login page: allow the content to grow instead of overlapping when zoomed. */

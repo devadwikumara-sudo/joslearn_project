@@ -560,8 +560,12 @@ class WebAuthTest extends TestCase
             ->assertOk()
             ->assertSee('Hubungi admin sekolah untuk reset kata sandi.')
             ->assertSee('Administrator? Reset dengan kode sekolah')
-            ->assertSee(route('reset-sandi-admin'), false)
-            ->assertDontSee('name="email"', false);
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertSee('href="'.route('reset-sandi-admin').'"', false)
+            ->assertSee('class="jb-edu-btn jb-reset-action jb-reset-action-primary"', false)
+            ->assertSee('class="jb-reset-action jb-reset-action-secondary"', false)
+            ->assertDontSee('<form', false)
+            ->assertDontSee('<input', false);
     }
 
     public function test_admin_self_service_reset_uses_one_generic_error_for_invalid_codes_and_accounts(): void
