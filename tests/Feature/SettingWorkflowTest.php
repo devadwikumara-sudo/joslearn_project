@@ -159,7 +159,9 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('page=2', false)
             ->assertSee('tab=log', false)
             ->assertSee('lf=admin', false)
-            ->assertSee('lq=cocok', false);
+            ->assertSee('lq=cocok', false)
+            ->assertSee('<nav class="admin-pagination" role="navigation" aria-label="Navigasi halaman data">', false)
+            ->assertSee('<strong>26</strong> data', false);
 
         $response = $this->get(route('admin.log-aktivitas.export', ['lf' => 'admin', 'lq' => 'cocok']))
             ->assertOk()
