@@ -27,7 +27,7 @@
 @endif
 
 <div class="note" role="note" style="margin-top:14px;align-items:flex-start">
-    <span aria-hidden="true">ℹ</span>
+    <span aria-hidden="true">ℹ️</span>
     <div>
         <b>Catatan Sistem</b>
         <ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">
