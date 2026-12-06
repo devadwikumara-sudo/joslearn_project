@@ -19,8 +19,11 @@
 
 @include('admin._sandi-sementara-modal')
 
-<div class="note" style="margin-bottom:14px">
-    ℹ <b>Hak Akses:</b> Guru mapel berwenang mengedit nilai pada mata pelajaran di kelas yang diajarnya. Wali kelas berwenang memproses kenaikan kelas, kehadiran, dan ekstrakurikuler pada kelasnya. Seorang guru dapat memegang kedua peran sekaligus.
+<div class="note" style="margin-bottom:14px; align-items: flex-start;">
+    <span>ℹ️</span>
+    <div>
+        <b>Hak Akses:</b> Guru mapel berwenang mengedit nilai pada mata pelajaran di kelas yang diajarnya. Wali kelas berwenang memproses kenaikan kelas, kehadiran, dan ekstrakurikuler pada kelasnya. Seorang guru dapat memegang kedua peran sekaligus.
+    </div>
 </div>
 
 {{-- Card Daftar Guru --}}
