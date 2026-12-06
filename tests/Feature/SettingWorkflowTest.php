@@ -297,9 +297,11 @@ class SettingWorkflowTest extends TestCase
             'terakhir_login_at' => now(),
         ]);
 
-        $this->actingAs($this->user('admin', 1))
+        $response = $this->actingAs($this->user('admin', 1))
             ->get(route('admin.setting', ['tab' => 'akun']))
-            ->assertOk()
+            ->assertOk();
+
+        $response
             ->assertSee('Nama Pendaftaran Guru')
             ->assertSee('guru@example.test')
             ->assertSee('Nama Pengguna *')
@@ -310,12 +312,21 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('<dialog id="md-edit-akun-2" class="account-edit-dialog">', false)
             ->assertSee('<dialog id="md-reset-sandi-akun-3" class="account-edit-dialog">', false)
             ->assertSee('document.getElementById(\'md-edit-akun-2\').showModal()', false)
+            ->assertSee('<dialog id="md-hapus-akun-2" class="account-edit-dialog">', false)
+            ->assertSee(route('admin.setting.akun.hapus', 2), false)
+            ->assertSee('id="current-password-hapus-akun-2"', false)
+            ->assertDontSee('<dialog id="md-hapus-akun-1"', false)
             ->assertSee('Akun Siswa Mobile')
             ->assertSee('Siswa Terdaftar')
             ->assertSee('1234567890')
             ->assertSee('siswa@example.test')
             ->assertDontSee('josbook-sandi-sementara-dialog')
             ->assertDontSee('js/josbook-sandi-sementara.js');
+
+        $html = (string) $response->getContent();
+        $tableEnd = strpos($html, '</table>');
+        $this->assertIsInt($tableEnd);
+        $this->assertStringNotContainsString('name="current_password"', substr($html, 0, $tableEnd));
     }
 
     public function test_admin_account_reset_requires_the_current_password(): void
@@ -722,6 +733,33 @@ class SettingWorkflowTest extends TestCase
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
     }
 
+    public function test_admin_cannot_delete_an_account_without_current_password(): void
+    {
+        DB::table('akun_pengguna')->insert([
+            'id' => 2,
+            'peran' => 'guru',
+            'username' => 'guru-belum-terhapus',
+            'nama' => 'Guru Belum Terhapus',
+            'email' => 'guru-belum-terhapus@example.test',
+            'password' => 'hash',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($this->user('admin', 1))
+            ->from(route('admin.setting', ['tab' => 'akun']))
+            ->delete(route('admin.setting.akun.hapus', 2), ['_akun_hapus_id' => 2])
+            ->assertRedirect(route('admin.setting', ['tab' => 'akun']))
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertDatabaseHas('akun_pengguna', ['id' => 2]);
+
+        $this->get(route('admin.setting', ['tab' => 'akun']))
+            ->assertOk()
+            ->assertSee('<dialog id="md-hapus-akun-2" class="account-edit-dialog">', false)
+            ->assertSee('document.getElementById(pendingDialogId)', false)
+            ->assertSee('name="current_password"', false);
+    }
+
     public function test_admin_cannot_delete_the_last_active_admin_account(): void
     {
         DB::table('akun_pengguna')->insert([
@@ -735,6 +773,7 @@ class SettingWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($this->user('admin', 1))
+            ->from(route('admin.setting', ['tab' => 'akun']))
             ->delete(route('admin.setting.akun.hapus', 2), [
                 'current_password' => 'PasswordLama123',
             ])
@@ -742,6 +781,11 @@ class SettingWorkflowTest extends TestCase
 
         $this->assertDatabaseHas('akun_pengguna', ['id' => 2]);
         $this->assertSame(0, DB::table('catatan_aktivitas')->count());
+
+        $this->get(route('admin.setting', ['tab' => 'akun']))
+            ->assertOk()
+            ->assertSee('<div class="note err" role="alert" style="margin-bottom:14px">Admin aktif terakhir tidak dapat dihapus.</div>', false)
+            ->assertSee('const hasAccountActionError = true;', false);
     }
 
     public function test_admin_account_deletion_is_audited(): void
