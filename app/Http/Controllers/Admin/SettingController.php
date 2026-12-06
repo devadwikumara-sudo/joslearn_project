@@ -148,26 +148,94 @@ class SettingController extends Controller
         $id = $request->input('id');
 
         if ($tipe === 'siswa') {
-            return DB::transaction(function () use ($id): RedirectResponse {
+            return DB::transaction(function () use ($id, $request): RedirectResponse {
                 $item = SiswaBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
                 $nama = $item->nama_lengkap;
                 $item->forceDelete();
+                $this->catatAktivitas(
+                    $request,
+                    'hapus_permanen_sampah',
+                    "Menghapus permanen data siswa {$nama} dari Tempat Sampah.",
+                    'siswa',
+                    $item->id
+                );
 
                 return back()->with('success', "Siswa {$nama} dihapus permanen.");
             });
         }
 
         if ($tipe === 'guru') {
-            return DB::transaction(function () use ($id): RedirectResponse {
+            return DB::transaction(function () use ($id, $request): RedirectResponse {
                 $item = GuruBiodata::onlyTrashed()->lockForUpdate()->findOrFail($id);
                 $nama = $item->nama;
                 $item->forceDelete();
+                $this->catatAktivitas(
+                    $request,
+                    'hapus_permanen_sampah',
+                    "Menghapus permanen data guru {$nama} dari Tempat Sampah.",
+                    'guru',
+                    $item->id
+                );
 
                 return back()->with('success', "Guru {$nama} dihapus permanen.");
             });
         }
 
         return back()->with('error', 'Tipe tidak dikenal.');
+    }
+
+    public function hapusPermanenSampahTerpilih(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'selected' => ['required', 'array:siswa,guru'],
+            'selected.siswa' => ['sometimes', 'array', 'min:1'],
+            'selected.siswa.*' => ['required', 'integer', 'distinct', 'min:1'],
+            'selected.guru' => ['sometimes', 'array', 'min:1'],
+            'selected.guru.*' => ['required', 'integer', 'distinct', 'min:1'],
+        ]);
+
+        $siswaIds = $validated['selected']['siswa'] ?? [];
+        $guruIds = $validated['selected']['guru'] ?? [];
+        $jumlahSiswa = count($siswaIds);
+        $jumlahGuru = count($guruIds);
+        $jumlahTotal = $jumlahSiswa + $jumlahGuru;
+
+        DB::transaction(function () use ($request, $siswaIds, $guruIds, $jumlahTotal, $jumlahSiswa, $jumlahGuru): void {
+            if ($siswaIds !== []) {
+                $siswaTerhapus = SiswaBiodata::onlyTrashed()
+                    ->whereKey($siswaIds)
+                    ->lockForUpdate()
+                    ->get();
+
+                abort_unless($siswaTerhapus->count() === count($siswaIds), 404);
+
+                foreach ($siswaTerhapus as $siswa) {
+                    $siswa->forceDelete();
+                }
+            }
+
+            if ($guruIds !== []) {
+                $guruTerhapus = GuruBiodata::onlyTrashed()
+                    ->whereKey($guruIds)
+                    ->lockForUpdate()
+                    ->get();
+
+                abort_unless($guruTerhapus->count() === count($guruIds), 404);
+
+                foreach ($guruTerhapus as $guru) {
+                    $guru->forceDelete();
+                }
+            }
+
+            $this->catatAktivitas(
+                $request,
+                'hapus_permanen_sampah_massal',
+                "Menghapus permanen {$jumlahTotal} data dari Tempat Sampah ({$jumlahSiswa} siswa, {$jumlahGuru} guru).",
+                'tempat_sampah'
+            );
+        });
+
+        return back()->with('success', "{$jumlahTotal} data dari Tempat Sampah berhasil dihapus permanen.");
     }
 
     public function update(Request $request): RedirectResponse
