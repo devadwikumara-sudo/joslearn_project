@@ -77,8 +77,6 @@
     </div>
 
     @if($logs->hasPages())
-        <div style="margin-top:16px;display:flex;justify-content:center">
-            {{ $logs->links() }}
-        </div>
+        {{ $logs->links('admin.pagination.numbered') }}
     @endif
 </div>
