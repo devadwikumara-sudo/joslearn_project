@@ -69,7 +69,7 @@
                         <label for="n_p">Kata Sandi Baru</label>
                         <div class="wf">
                             <input id="n_p" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" oninput="checkStrength(this.value)" required @if ($isForcedTeacherPasswordChange) autofocus @endif>
-                            <span class="eye" onclick="togglePassword('n_p')" title="Tampilkan / sembunyikan kata sandi">
+                            <span class="eye" role="button" tabindex="0" aria-label="Tampilkan atau sembunyikan kata sandi" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); togglePassword('n_p'); }" onclick="togglePassword('n_p')" title="Tampilkan / sembunyikan kata sandi">
                                 <svg id="eye-icon-n_p" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                             </span>
                         </div>
@@ -79,7 +79,7 @@
                         <label for="n_p2">Konfirmasi Kata Sandi Baru</label>
                         <div class="wf">
                             <input id="n_p2" name="password_confirmation" type="password" placeholder="Ulangi kata sandi baru" autocomplete="new-password" required>
-                            <span class="eye" onclick="togglePassword('n_p2')" title="Tampilkan / sembunyikan konfirmasi">
+                            <span class="eye" role="button" tabindex="0" aria-label="Tampilkan atau sembunyikan kata sandi" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); togglePassword('n_p2'); }" onclick="togglePassword('n_p2')" title="Tampilkan / sembunyikan konfirmasi">
                                 <svg id="eye-icon-n_p2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                             </span>
                         </div>

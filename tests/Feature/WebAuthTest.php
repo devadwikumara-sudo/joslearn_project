@@ -804,7 +804,7 @@ class WebAuthTest extends TestCase
     {
         $teacher = $this->buatAkunGuru(true);
 
-        $this->actingAs($teacher)
+        $response = $this->actingAs($teacher)
             ->get(route('ganti-password'))
             ->assertOk()
             ->assertSee('Guru perlu membuat kata sandi baru sebelum melanjutkan.')
@@ -816,6 +816,8 @@ class WebAuthTest extends TestCase
             ->assertSee('id="str_bar"', false)
             ->assertSee('id="rule_len"', false)
             ->assertSee('function checkStrength(p)', false);
+
+        $this->assertSame(2, substr_count($response->getContent(), 'aria-label="Tampilkan atau sembunyikan kata sandi"'));
     }
 
     public function test_forced_teacher_can_change_password_without_current_password_and_closes_other_sessions(): void
