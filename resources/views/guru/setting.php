@@ -73,15 +73,15 @@
             <div style="display:grid;gap:14px;flex:1">
                 <div>
                     <label for="password-lama" style="display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Saat Ini</label>
-                    <input id="password-lama" type="password" name="password_lama" autocomplete="current-password" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="••••••••">
+                    <input id="password-lama" type="password" data-toggle-sandi name="password_lama" autocomplete="current-password" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="••••••••">
                 </div>
                 <div>
                     <label for="password-baru" style="display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Baru</label>
-                    <input id="password-baru" type="password" name="password_baru" autocomplete="new-password" minlength="8" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="Minimal 8 karakter">
+                    <input id="password-baru" type="password" data-toggle-sandi name="password_baru" autocomplete="new-password" minlength="8" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="Minimal 8 karakter">
                 </div>
                 <div>
                     <label for="password-baru-confirmation" style="display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Konfirmasi Kata Sandi Baru</label>
-                    <input id="password-baru-confirmation" type="password" name="password_baru_confirmation" autocomplete="new-password" minlength="8" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="Ulangi kata sandi baru">
+                    <input id="password-baru-confirmation" type="password" data-toggle-sandi name="password_baru_confirmation" autocomplete="new-password" minlength="8" required style="width:100%;padding:9px 12px;border-radius:9px" placeholder="Ulangi kata sandi baru">
                 </div>
             </div>
 

@@ -372,12 +372,18 @@ class W6GuruExperienceTest extends TestCase
     {
         $teacher = $this->createTeacher('Guru Sebelum');
 
-        $this->actingAs($teacher)
+        $settingResponse = $this->actingAs($teacher)
             ->get(route('guru.setting'))
             ->assertOk()
             ->assertSee('Nama Lengkap')
             ->assertSee('Keamanan Kata Sandi')
-            ->assertSee(route('guru.log-aktivitas'), false);
+            ->assertSee(route('guru.log-aktivitas'), false)
+            ->assertSee('id="password-lama" type="password" data-toggle-sandi name="password_lama"', false)
+            ->assertSee('id="password-baru" type="password" data-toggle-sandi name="password_baru"', false)
+            ->assertSee('id="password-baru-confirmation" type="password" data-toggle-sandi name="password_baru_confirmation"', false)
+            ->assertSee('js/josbook-password-toggle.js', false);
+
+        $this->assertSame(1, substr_count($settingResponse->getContent(), 'js/josbook-password-toggle.js'));
 
         $this->put(route('guru.setting.profil'), ['nama' => 'Guru Sesudah'])
             ->assertRedirect()

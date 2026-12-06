@@ -287,6 +287,7 @@ document.addEventListener('click', function(e){
 <script src="{{ asset('js/xlsx.full.min.js') }}"></script>
 <script src="{{ asset('js/josbook-excel.js') }}?v={{ file_exists(public_path('js/josbook-excel.js')) ? filemtime(public_path('js/josbook-excel.js')) : time() }}"></script>
 <script src="{{ asset('js/josbook-confirm.js') }}?v={{ file_exists(public_path('js/josbook-confirm.js')) ? filemtime(public_path('js/josbook-confirm.js')) : time() }}"></script>
+<script src="{{ asset('js/josbook-password-toggle.js') }}?v={{ file_exists(public_path('js/josbook-password-toggle.js')) ? filemtime(public_path('js/josbook-password-toggle.js')) : time() }}" defer></script>
 @stack('scripts')
 <script>
 (function () {

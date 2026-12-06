@@ -31,7 +31,7 @@
     <input type="hidden" name="lf" value="{{ $lf }}">
     <input type="hidden" name="lq" value="{{ $lq }}">
     <label for="current-password-log" style="font-size:12px">Konfirmasi kata sandi admin</label>
-    <input id="current-password-log" type="password" name="current_password" required autocomplete="current-password" style="max-width:220px">
+    <input id="current-password-log" type="password" data-toggle-sandi name="current_password" required autocomplete="current-password" style="max-width:220px">
     <button type="submit" class="btn x">Hapus log sesuai filter</button>
 </form>
 

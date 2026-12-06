@@ -161,7 +161,12 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('lf=admin', false)
             ->assertSee('lq=cocok', false)
             ->assertSee('<nav class="admin-pagination" role="navigation" aria-label="Navigasi halaman data">', false)
-            ->assertSee('<strong>26</strong> data', false);
+            ->assertSee('<strong>26</strong> data', false)
+            ->assertSee('id="current-password-log" type="password" data-toggle-sandi name="current_password"', false)
+            ->assertSee('js/josbook-password-toggle.js', false);
+
+        $this->assertSame(1, substr_count($response->getContent(), 'js/josbook-password-toggle.js'));
+        $this->assertFileExists(public_path('js/josbook-password-toggle.js'));
 
         $response = $this->get(route('admin.log-aktivitas.export', ['lf' => 'admin', 'lq' => 'cocok']))
             ->assertOk()
@@ -314,7 +319,11 @@ class SettingWorkflowTest extends TestCase
             ->assertSee('document.getElementById(\'md-edit-akun-2\').showModal()', false)
             ->assertSee('<dialog id="md-hapus-akun-2" class="account-edit-dialog">', false)
             ->assertSee(route('admin.setting.akun.hapus', 2), false)
-            ->assertSee('id="current-password-hapus-akun-2"', false)
+            ->assertSee('id="current-password-reset-akun-3" type="password" data-toggle-sandi name="current_password"', false)
+            ->assertSee('id="current-password-akun-3" type="password" data-toggle-sandi name="current_password"', false)
+            ->assertSee('id="current-password-hapus-akun-2" type="password" data-toggle-sandi name="current_password"', false)
+            ->assertSee('type="password" data-toggle-sandi name="password" style="width:100%" required placeholder="Minimal 8 karakter"', false)
+            ->assertSee('js/josbook-password-toggle.js', false)
             ->assertDontSee('<dialog id="md-hapus-akun-1"', false)
             ->assertSee('Akun Siswa Mobile')
             ->assertSee('Siswa Terdaftar')
@@ -324,6 +333,7 @@ class SettingWorkflowTest extends TestCase
             ->assertDontSee('js/josbook-sandi-sementara.js');
 
         $html = (string) $response->getContent();
+        $this->assertSame(1, substr_count($html, 'js/josbook-password-toggle.js'));
         $tableEnd = strpos($html, '</table>');
         $this->assertIsInt($tableEnd);
         $this->assertStringNotContainsString('name="current_password"', substr($html, 0, $tableEnd));

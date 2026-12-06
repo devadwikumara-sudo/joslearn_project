@@ -120,7 +120,7 @@
                         <div class="note err" role="alert" style="margin-bottom:14px">{{ $errors->first('current_password') }}</div>
                     @endif
                     <label for="current-password-reset-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Admin yang Sedang Login *</label>
-                    <input id="current-password-reset-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" autofocus style="width:100%" required>
+                    <input id="current-password-reset-akun-{{ $p->id }}" type="password" data-toggle-sandi name="current_password" autocomplete="current-password" autofocus style="width:100%" required>
                     <div class="bar" style="margin-top:20px;padding-top:14px;border-top:1px solid #eef2f6">
                         <span class="sp"></span>
                         <button type="button" class="btn o" onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').close()">Batal</button>
@@ -160,7 +160,7 @@
                         @if($p->id !== Auth::id())
                             <div>
                                 <label for="current-password-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Konfirmasi Kata Sandi Admin</label>
-                                <input id="current-password-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" style="width:100%">
+                                <input id="current-password-akun-{{ $p->id }}" type="password" data-toggle-sandi name="current_password" autocomplete="current-password" style="width:100%">
                             </div>
                         @endif
                     @endif
@@ -210,7 +210,7 @@
                     <input type="hidden" name="_akun_hapus_id" value="{{ $p->id }}">
                     <div>
                         <label for="current-password-hapus-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata sandi Anda untuk konfirmasi</label>
-                        <input id="current-password-hapus-akun-{{ $p->id }}" type="password" name="current_password" required autocomplete="current-password" autofocus style="width:100%;margin-top:6px">
+                        <input id="current-password-hapus-akun-{{ $p->id }}" type="password" data-toggle-sandi name="current_password" required autocomplete="current-password" autofocus style="width:100%;margin-top:6px">
                     </div>
 
                     <div class="bar" style="margin-top:20px;padding-top:14px;border-top:1px solid #eef2f6">
@@ -295,7 +295,7 @@
 </div>
 
 {{-- MODAL TAMBAH AKUN --}}
-<div id="md-akun" style="display:none;position:fixed;inset:0;background:rgba(9,24,43,0.65);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;padding:20px">
+<div id="md-akun" data-toggle-sandi-modal style="display:none;position:fixed;inset:0;background:rgba(9,24,43,0.65);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;padding:20px">
     <div class="card" style="max-width:520px;width:100%;margin:auto;background:#fff;border-radius:18px;box-shadow:0 20px 40px -10px rgba(9,24,43,0.4);border:1px solid #dce5ef;padding:24px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
             <div>
@@ -329,7 +329,7 @@
                 </div>
                 <div>
                     <label style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Sementara *</label>
-                    <input type="password" name="password" style="width:100%" required placeholder="Minimal 8 karakter">
+                    <input type="password" data-toggle-sandi name="password" style="width:100%" required placeholder="Minimal 8 karakter">
                 </div>
             </div>
 
