@@ -73,22 +73,20 @@
                         </td>
                         <td>{{ $p->terakhir_login_at?->format('d/m/Y H:i') ?? 'Belum pernah' }}</td>
                         <td style="text-align:right">
-                            <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
-                                onclick="document.getElementById('md-edit-akun-{{ $p->id }}').showModal()">Edit</button>
-                            @if($p->id !== Auth::id())
-                                @if($p->peran === 'admin')
-                                    <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
-                                        onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').showModal()">Reset Sandi</button>
+                            <div style="display:flex;justify-content:flex-end;align-items:center;gap:4px;flex-wrap:wrap">
+                                <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
+                                    onclick="document.getElementById('md-edit-akun-{{ $p->id }}').showModal()">Edit</button>
+                                @if($p->id !== Auth::id())
+                                    @if($p->peran === 'admin')
+                                        <button type="button" class="btn o" style="padding:4px 8px;font-size:11.5px"
+                                            onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').showModal()">Reset Sandi</button>
+                                    @endif
+                                    <button type="button" class="btn x" style="padding:4px 8px;font-size:11.5px"
+                                        onclick="document.getElementById('md-hapus-akun-{{ $p->id }}').showModal()">🗑 Hapus</button>
+                                @else
+                                    <span class="bd" style="font-size:11px;background:#f1f5f9;color:var(--mu)">(Akun Anda)</span>
                                 @endif
-                                <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" style="display:inline" data-confirm="Hapus akses akun {{ $p->username }}?" data-confirm-title="Hapus akses akun?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="password" name="current_password" required autocomplete="current-password" aria-label="Konfirmasi kata sandi admin" placeholder="Kata sandi" style="width:112px;padding:5px;font-size:11px">
-                                    <button type="submit" class="btn x" style="padding:4px 8px;font-size:11.5px">🗑 Hapus</button>
-                                </form>
-                            @else
-                                <span class="bd" style="font-size:11px;background:#f1f5f9;color:var(--mu)">(Akun Anda)</span>
-                            @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
@@ -114,11 +112,15 @@
                     </div>
                     <button type="button" class="btn x" onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').close()" style="padding:4px 8px;font-size:14px">✕</button>
                 </div>
-                <form method="POST" action="{{ route('admin.setting.akun.reset-sandi', $p->id) }}">
+                <form method="POST" action="{{ route('admin.setting.akun.reset-sandi', $p->id) }}" data-account-dialog="md-reset-sandi-akun-{{ $p->id }}">
                     @csrf
+                    <input type="hidden" name="_akun_reset_id" value="{{ $p->id }}">
                     <p class="sub">Akun akan diminta mengganti sandi sementara saat masuk kembali.</p>
+                    @if($errors->has('current_password') && old('_akun_reset_id') == $p->id)
+                        <div class="note err" role="alert" style="margin-bottom:14px">{{ $errors->first('current_password') }}</div>
+                    @endif
                     <label for="current-password-reset-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata Sandi Admin yang Sedang Login *</label>
-                    <input id="current-password-reset-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" style="width:100%" required>
+                    <input id="current-password-reset-akun-{{ $p->id }}" type="password" name="current_password" autocomplete="current-password" autofocus style="width:100%" required>
                     <div class="bar" style="margin-top:20px;padding-top:14px;border-top:1px solid #eef2f6">
                         <span class="sp"></span>
                         <button type="button" class="btn o" onclick="document.getElementById('md-reset-sandi-akun-{{ $p->id }}').close()">Batal</button>
@@ -181,7 +183,74 @@
             </form>
         </div>
     </dialog>
+
+    @if($p->id !== Auth::id())
+        <dialog id="md-hapus-akun-{{ $p->id }}" class="account-edit-dialog">
+            <div class="card" style="max-width:520px;width:100%;margin:auto;background:#fff;border-radius:18px;box-shadow:0 20px 40px -10px rgba(9,24,43,0.4);border:1px solid #dce5ef;padding:24px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
+                    <div>
+                        <h3 style="margin:0;font-size:17px;color:var(--admin-text)">Hapus Akun</h3>
+                        <p class="sub" style="margin:2px 0 0">Konfirmasi penghapusan akun</p>
+                    </div>
+                    <button type="button" class="btn x" onclick="document.getElementById('md-hapus-akun-{{ $p->id }}').close()" style="padding:4px 8px;font-size:14px">✕</button>
+                </div>
+
+                <p style="margin:0 0 14px;color:var(--admin-text-secondary)">Anda akan menghapus akun <b>{{ $p->username }}</b>. Tindakan ini tidak dapat dibatalkan.</p>
+
+                @if($errors->has('current_password') && old('_akun_hapus_id') == $p->id)
+                    <div class="note err" role="alert" style="margin-bottom:14px">{{ $errors->first('current_password') }}</div>
+                @endif
+                @if(session('error'))
+                    <div class="note err" role="alert" style="margin-bottom:14px">{{ session('error') }}</div>
+                @endif
+
+                <form method="POST" action="{{ route('admin.setting.akun.hapus', $p->id) }}" data-account-dialog="md-hapus-akun-{{ $p->id }}">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="_akun_hapus_id" value="{{ $p->id }}">
+                    <div>
+                        <label for="current-password-hapus-akun-{{ $p->id }}" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Kata sandi Anda untuk konfirmasi</label>
+                        <input id="current-password-hapus-akun-{{ $p->id }}" type="password" name="current_password" required autocomplete="current-password" autofocus style="width:100%;margin-top:6px">
+                    </div>
+
+                    <div class="bar" style="margin-top:20px;padding-top:14px;border-top:1px solid #eef2f6">
+                        <span class="sp"></span>
+                        <button type="button" class="btn o" onclick="document.getElementById('md-hapus-akun-{{ $p->id }}').close()">Batal</button>
+                        <button type="submit" class="btn x">Hapus Akun</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endif
 @endforeach
+
+<script>
+(function () {
+    const pendingDialogKey = 'josbook-setting-account-dialog';
+    const hasAccountActionError = @json($errors->has('current_password') || session()->has('error'));
+    const pendingDialogId = sessionStorage.getItem(pendingDialogKey);
+    sessionStorage.removeItem(pendingDialogKey);
+
+    if (pendingDialogId && hasAccountActionError) {
+        const dialog = document.getElementById(pendingDialogId);
+
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+            const passwordInput = dialog.querySelector('[name="current_password"]');
+
+            if (passwordInput) {
+                passwordInput.focus();
+            }
+        }
+    }
+
+    document.querySelectorAll('form[data-account-dialog]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            sessionStorage.setItem(pendingDialogKey, form.dataset.accountDialog);
+        });
+    });
+})();
+</script>
 
 <div class="card" style="margin-top:16px">
     <div class="bar" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #eef2f6">
