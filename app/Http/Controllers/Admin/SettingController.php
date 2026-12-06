@@ -72,7 +72,7 @@ class SettingController extends Controller
                 ->toArray();
             $userList = Pengguna::query()->pluck('username')->toArray();
             $whoList = array_values(array_unique(array_filter(array_merge($who2, $userList))));
-            $query = CatatanAktivitas::with('pengguna')
+            $query = CatatanAktivitas::with('pengguna.guru')
                 ->forAdminLog($lf, $lq)
                 ->latest('id');
             $totalLogs = CatatanAktivitas::query()->count();
