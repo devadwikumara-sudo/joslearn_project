@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Api\NilaiApiController;
 use App\Models\SekolahKelas;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
@@ -191,12 +192,38 @@ class PdfSemesterNumberTest extends TestCase
             ],
             'kelasNama' => 'X-1',
             'angkatan' => 2024,
+            'tahunLulus' => '2027',
         ])->render();
 
         $this->assertStringContainsString('KELAS X-1', $html);
         $this->assertStringContainsString('TAHUN ANGKATAN 2024', $html);
         $this->assertStringContainsString('TAHUN LULUS 2027', $html);
         $this->assertStringNotContainsString('KELAS XII-1', $html);
+    }
+
+    public function test_cover_omits_graduation_year_when_the_student_has_not_graduated(): void
+    {
+        $html = view('pdf.cover', [
+            'sekolah' => (object) [],
+            'kelasNama' => 'XII-1',
+            'angkatan' => 2024,
+        ])->render();
+
+        $this->assertStringNotContainsString('TAHUN LULUS', $html);
+    }
+
+    public function test_download_year_range_infers_missing_years_from_the_latest_grade(): void
+    {
+        $years = NilaiApiController::tahunAjaranUnduhan(
+            new \App\Models\SiswaBiodata,
+            [[
+                'tahun_ajaran' => '2026/2027',
+                'kelas' => 'XII-1',
+                'tingkat' => 'XII',
+            ]]
+        );
+
+        $this->assertSame(['2024/2025', '2025/2026', '2026/2027'], $years);
     }
 
     public function test_report_does_not_invent_promotion_decision_and_marks_unoffered_subjects_as_x(): void

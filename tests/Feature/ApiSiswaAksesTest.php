@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Auth\AkunSiswa;
 use App\Models\Auth\Pengguna;
+use App\Http\Controllers\Api\BiodataApiController;
+use App\Http\Controllers\Admin\PdfCetakController;
+use App\Models\SiswaBiodata;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -83,10 +87,12 @@ class ApiSiswaAksesTest extends TestCase
             $table->id();
             foreach ([
                 'nama_lengkap', 'nisn', 'nomor_induk', 'tempat_lahir', 'tanggal_lahir',
-                'jenis_kelamin', 'agama', 'alamat_jalan', 'alamat_rt_rw', 'alamat_desa',
+                'jenis_kelamin', 'agama', 'kewarganegaraan', 'alamat_jalan', 'alamat_rt_rw', 'alamat_desa',
                 'alamat_kecamatan', 'alamat_kabupaten', 'alamat_provinsi', 'alamat_kode_pos',
-                'nama_ayah', 'nama_ibu', 'nama_wali', 'sekolah_asal', 'tanggal_diterima',
-                'tinggi_badan_cm', 'berat_badan_kg', 'foto',
+                'nama_ayah', 'nomor_hp_ayah', 'nama_ibu', 'nama_wali', 'wali_alamat_desa',
+                'sekolah_asal', 'tanggal_diterima',
+                'tinggi_badan_cm', 'berat_badan_kg', 'foto', 'tahun_lulus',
+                'alasan_keluar', 'tanggal_keluar',
                 'foto_masuk_2x3', 'foto_masuk_3x4', 'foto_keluar_2x3', 'foto_keluar_3x4',
             ] as $column) {
                 $table->string($column)->nullable();
@@ -283,6 +289,31 @@ class ApiSiswaAksesTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_biodata_api_summary_includes_full_register_fields(): void
+    {
+        $summary = BiodataApiController::ringkasanBiodata(new SiswaBiodata([
+            'nama_lengkap' => 'Siswa Biodata Lengkap',
+            'nisn' => '1234567890',
+            'nomor_induk' => 'NIS-100',
+            'kewarganegaraan' => 'Indonesia',
+            'alamat_jalan' => 'Jalan Melati',
+            'nomor_hp_ayah' => '08123456789',
+            'wali_alamat_desa' => 'Desa Contoh',
+            'tahun_lulus' => '2027',
+        ]));
+
+        $this->assertSame('Siswa Biodata Lengkap', $summary['nama']);
+        $this->assertSame('Indonesia', $summary['kewarganegaraan']);
+        $this->assertSame('NIS-100', $summary['nomor_induk']);
+        $this->assertSame('Jalan Melati', $summary['alamat_jalan']);
+        $this->assertSame('08123456789', $summary['nomor_hp_ayah']);
+        $this->assertSame('Desa Contoh', $summary['wali_alamat_desa']);
+        $this->assertSame('2027', $summary['tahun_lulus']);
+        $this->assertArrayHasKey('foto_masuk_2x3', $summary);
+        $this->assertArrayHasKey('foto_keluar_3x4', $summary);
+        $this->assertSame('Jalan Melati', $summary['alamat']);
+    }
+
     public function test_student_can_read_genap_after_the_active_semester_is_opened(): void
     {
         $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
@@ -308,6 +339,69 @@ class ApiSiswaAksesTest extends TestCase
             ->assertJsonPath('data.nilai.0.nilai', 91);
     }
 
+    public function test_download_year_filter_includes_the_inferred_three_year_school_range(): void
+    {
+        $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
+        $this->createAcademicRecords($ownStudentId, $this->createStudent('Siswa Lain', '1234567891'));
+        DB::table('sekolah_kelas')->where('id', 1)->update([
+            'nama' => 'XII-1',
+            'tingkat' => 'XII',
+        ]);
+        $token = $this->createStudentAccount('siswa-filter-tahun', $ownStudentId)
+            ->createToken('uji')->plainTextToken;
+        $documentData = app(PdfCetakController::class)->dataDokumen(
+            Request::create('/', 'GET', ['ta' => '2024/2025', 'sem' => 'Semua']),
+            [$ownStudentId]
+        );
+        $this->assertSame('XII-1', $documentData['coverKelasList'][0]['kelas']);
+        $this->assertSame(2024, $documentData['coverKelasList'][0]['angkatan']);
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/nilai')
+            ->assertOk()
+            ->assertJsonPath('data.tahun_ajaran_unduhan', [
+                '2024/2025',
+                '2025/2026',
+                '2026/2027',
+            ]);
+
+        $this->expectPdf('dokumen-lengkap-1234567890.pdf', function (string $html): void {
+            $this->assertStringContainsString('TAHUN ANGKATAN 2024', $html);
+            $this->assertStringNotContainsString('TAHUN LULUS', $html);
+            $this->assertStringContainsString('Siswa Milik Akun', $html);
+            $this->assertStringNotContainsString('Siswa Lain', $html);
+        });
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->get('/api/v1/unduh/all?filter_applied=1&bio=1&nilai=0&hadir=0&ekskul=0&naik=0&sem=Semua&ta=2024%2F2025&kelas_filter=Semua&hide_empty=0')
+            ->assertOk();
+    }
+
+    public function test_cover_uses_the_recorded_graduation_year_only_for_graduated_students(): void
+    {
+        $ownStudentId = $this->createStudent('Siswa Lulus', '1234567890');
+        $this->createAcademicRecords($ownStudentId, $this->createStudent('Siswa Lain', '1234567891'));
+        DB::table('siswa_biodata')->where('id', $ownStudentId)->update(['tahun_lulus' => '2026']);
+        DB::table('siswa_riwayat_kelas')->where('id', 1)->update(['status' => 'Lulus']);
+        $token = $this->createStudentAccount('siswa-lulus', $ownStudentId)
+            ->createToken('uji')->plainTextToken;
+        $documentData = app(PdfCetakController::class)->dataDokumen(
+            Request::create('/', 'GET', ['ta' => '2026/2027', 'sem' => 'Ganjil']),
+            [$ownStudentId]
+        );
+        $this->assertSame('2026', $documentData['coverKelasList'][0]['tahun_lulus']);
+
+        $this->expectPdf('dokumen-lengkap-1234567890.pdf', function (string $html): void {
+            $this->assertStringContainsString('Siswa Lulus', $html);
+            $this->assertStringContainsString('TAHUN LULUS 2026', $html);
+            $this->assertStringNotContainsString('TAHUN LULUS 2029', $html);
+        });
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->get('/api/v1/unduh/all?ta=1&semester=Ganjil')
+            ->assertOk();
+    }
+
     public function test_downloaded_biodata_pdf_uses_the_web_document_for_only_the_authenticated_student(): void
     {
         $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
@@ -318,6 +412,7 @@ class ApiSiswaAksesTest extends TestCase
             $this->assertStringContainsStringIgnoringCase('Siswa Milik Akun', $html);
             $this->assertStringNotContainsStringIgnoringCase('Siswa Lain', $html);
             $this->assertStringNotContainsString('1234567891', $html);
+            $this->assertStringNotContainsString('TAHUN LULUS', $html);
             // Variabel CSS layout web diganti warna sebenarnya karena DomPDF tidak mengenalnya
             $this->assertStringNotContainsString('var(--', $html);
         });
@@ -389,6 +484,67 @@ class ApiSiswaAksesTest extends TestCase
 
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->get('/api/v1/unduh/all?ta=1&semester=Ganjil')
+            ->assertOk();
+    }
+
+    public function test_complete_pdf_applies_web_filters_for_multiple_period_downloads(): void
+    {
+        $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
+        $otherStudentId = $this->createStudent('Siswa Lain', '1234567891');
+        $this->createAcademicRecords($ownStudentId, $otherStudentId);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 1)->where('semester', 'Ganjil')->update(['nilai_angka' => 87]);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 1)->where('semester', 'Genap')->update(['nilai_angka' => 93]);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 2)->update(['nilai_angka' => 100]);
+        $token = $this->createStudentAccount('siswa-filter-pdf', $ownStudentId)
+            ->createToken('uji')->plainTextToken;
+
+        $this->expectPdf('dokumen-lengkap-1234567890.pdf', function (string $html): void {
+            $this->assertStringContainsStringIgnoringCase('Siswa Milik Akun', $html);
+            $this->assertStringNotContainsStringIgnoringCase('Siswa Lain', $html);
+            $this->assertGradeCell($html, 87, true);
+            $this->assertGradeCell($html, 93, false);
+            $this->assertGradeCell($html, 100, false);
+        });
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->get('/api/v1/unduh/all?filter_applied=1&bio=0&nilai=1&hadir=0&ekskul=0&naik=0&sem=1&ta=Semua&kelas_filter=Semua&hide_empty=0')
+            ->assertOk();
+    }
+
+    public function test_complete_pdf_rejects_a_year_not_in_the_students_history(): void
+    {
+        $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
+        $this->createAcademicRecords($ownStudentId, $this->createStudent('Siswa Lain', '1234567891'));
+        $token = $this->createStudentAccount('siswa-filter-pdf', $ownStudentId)
+            ->createToken('uji')->plainTextToken;
+
+        Pdf::shouldReceive('loadHTML')->never();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->get('/api/v1/unduh/all?filter_applied=1&ta=2027%2F2028')
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Tahun ajaran tidak tersedia.');
+    }
+
+    public function test_complete_pdf_applies_grade_slot_selection_when_all_semesters_are_chosen(): void
+    {
+        $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
+        $otherStudentId = $this->createStudent('Siswa Lain', '1234567891');
+        $this->createAcademicRecords($ownStudentId, $otherStudentId);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 1)->where('semester', 'Ganjil')->update(['nilai_angka' => 87]);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 1)->where('semester', 'Genap')->update(['nilai_angka' => 93]);
+        DB::table('siswa_nilai')->where('riwayat_kelas_id', 2)->update(['nilai_angka' => 100]);
+        $token = $this->createStudentAccount('siswa-filter-slot', $ownStudentId)
+            ->createToken('uji')->plainTextToken;
+
+        $this->expectPdf('dokumen-lengkap-1234567890.pdf', function (string $html): void {
+            $this->assertGradeCell($html, 87, true);
+            $this->assertGradeCell($html, 93, true);
+            $this->assertGradeCell($html, 100, false);
+        });
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->get('/api/v1/unduh/all?filter_applied=1&bio=0&nilai=1&hadir=0&ekskul=0&naik=0&sem=Semua&ta=Semua&kelas_filter=Semua&slots_present=1&slots%5B0%5D=X&hide_empty=0')
             ->assertOk();
     }
 

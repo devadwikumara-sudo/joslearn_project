@@ -2,7 +2,9 @@
     $npsn = (string) (($sekolah->npsn ?? null) ?: '20538396');
     $npsnChars = str_split($npsn);
     $angkatan = (int) ($angkatan ?: 2023);
-    $tahunLulus = $angkatan + 3;
+    $tahunLulus = isset($tahunLulus) && preg_match('/^\d{4}$/', (string) $tahunLulus) === 1
+        ? (string) $tahunLulus
+        : null;
     $namaSekolahSetting = trim((string) ($sekolah->nama ?? ''));
     $namaSekolah = str_contains(strtolower($namaSekolahSetting), 'contoh') || $namaSekolahSetting === ''
         ? 'SMA NEGERI 1 REJOSO NGANJUK'
@@ -56,20 +58,8 @@
             </div>
             <div class="cvh">
                 BUKU INDUK REGISTER PESERTA DIDIK<br>
-                TAHUN ANGKATAN {{ $angkatan 
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            }}<br>
-            
-                TAHUN LULUS {{ $tahunLulus }}
+                TAHUN ANGKATAN {{ $angkatan }}@if($tahunLulus)<br>
+                TAHUN LULUS {{ $tahunLulus }}@endif
             </div>
             <div class="cvs">{{ $namaSekolah }}</div>
         </div>

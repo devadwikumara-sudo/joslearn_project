@@ -15,6 +15,7 @@
             'sekolah'   => $sekolah,
             'kelasNama' => $cov['kelas'],
             'angkatan'  => $cov['angkatan'] ?? '',
+            'tahunLulus' => $cov['tahun_lulus'] ?? null,
         ])
         @php $adaKonten = true; @endphp
     @endif

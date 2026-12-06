@@ -309,40 +309,16 @@
 
     @php $adaKonten = false; @endphp
 
-    @php
-        $kelasSampul = 'X-1';
-        $angkatanSampul = null;
-        foreach ($siswaItems as $itemSampul) {
-            $siswaSampul = $itemSampul['siswa'];
-            $riwayatAktifSampul = null;
-            $riwayatTerakhirSampul = null;
-            if (! $angkatanSampul && $siswaSampul->tanggal_diterima
-                && preg_match('/^(\\d{4})/', (string) $siswaSampul->tanggal_diterima, $match)) {
-                $angkatanSampul = (int) $match[1];
-            }
-            foreach ($itemSampul['riwayat'] as $riwayatSampul) {
-                $modelRiwayatSampul = $riwayatSampul['riwayatKelas'];
-                $riwayatTerakhirSampul = $modelRiwayatSampul;
-                if (($modelRiwayatSampul->status ?? null) === 'Aktif'
-                    && (bool) ($modelRiwayatSampul->tahunAjaran?->sedang_berjalan ?? false)) {
-                    $riwayatAktifSampul = $modelRiwayatSampul;
-                }
-                $taSampul = (string) ($riwayatSampul['taNama'] ?? '');
-                if (! $angkatanSampul && preg_match('/^(\\d{4})/', $taSampul, $match)) {
-                    $angkatanSampul = (int) $match[1];
-                }
-            }
-            $riwayatSampulTerpilih = $riwayatAktifSampul ?? $riwayatTerakhirSampul;
-            $kelasSampul = $riwayatSampulTerpilih?->kelas?->nama ?? $kelasSampul;
-        }
-        $angkatanSampul = $angkatanSampul ?: 2023;
-    @endphp
-    @include('pdf.cover', [
-        'sekolah' => $sekolah,
-        'kelasNama' => $kelasSampul,
-        'angkatan' => (string) $angkatanSampul,
-    ])
-    @php $adaKonten = true; @endphp
+    @if(!empty($showCover) && !empty($coverKelasList))
+        @php $cov = $coverKelasList[0]; @endphp
+        @include('pdf.cover', [
+            'sekolah' => $sekolah,
+            'kelasNama' => $cov['kelas'],
+            'angkatan' => $cov['angkatan'] ?? '',
+            'tahunLulus' => $cov['tahun_lulus'] ?? null,
+        ])
+        @php $adaKonten = true; @endphp
+    @endif
 
     @forelse($siswaItems as $item)
         @php

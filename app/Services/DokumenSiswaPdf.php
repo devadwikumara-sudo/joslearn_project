@@ -60,15 +60,29 @@ class DokumenSiswaPdf
      * @param  string  $jenis  bio | nilai | hadir | ekskul | all
      * @param  SiswaRiwayatKelas|null  $riwayat  riwayat kelas pada periode yang sudah diperiksa terbuka
      * @param  string|null  $semester  Ganjil | Genap (periode yang sudah diperiksa terbuka)
+     * @param  array<string, mixed>|null  $filterSemua  Filter halaman PDF seperti web
      */
-    public function buat(SiswaBiodata $siswa, string $jenis, ?SiswaRiwayatKelas $riwayat, ?string $semester): DomPdf
-    {
-        $isi = self::ISI[$jenis];
+    public function buat(
+        SiswaBiodata $siswa,
+        string $jenis,
+        ?SiswaRiwayatKelas $riwayat,
+        ?string $semester,
+        ?array $filterSemua = null
+    ): DomPdf {
+        $isi = $filterSemua === null
+            ? self::ISI[$jenis]
+            : array_keys(array_filter([
+                'bio' => $filterSemua['bio'],
+                'nilai' => $filterSemua['nilai'],
+                'hadir' => $filterSemua['hadir'],
+                'ekskul' => $filterSemua['ekskul'],
+                'naik' => $filterSemua['naik'],
+            ]));
 
         // Partial web mengisi "NAIK"/"LULUS" dan tanggal hari ini bila keputusan belum ada.
         // Untuk siswa yang periodenya masih berjalan itu menyesatkan, jadi bagian Kenaikan
         // Kelas hanya dicetak setelah keputusannya benar-benar tersimpan.
-        if (! filled($riwayat?->keputusan_kenaikan)) {
+        if ($filterSemua === null && ! filled($riwayat?->keputusan_kenaikan)) {
             $isi = array_values(array_diff($isi, ['naik']));
         }
 
@@ -77,9 +91,20 @@ class DokumenSiswaPdf
             $parameter[$pilihan] = '1';
         }
 
-        // Selain biodata, isi dibatasi pada satu periode yang sudah diperiksa terbuka
-        // (tahun ajaran, kelas, dan semester), bukan seluruh riwayat seperti di web.
-        if ($jenis !== 'bio' && $riwayat?->tahunAjaran && $semester) {
+        if ($filterSemua !== null) {
+            $parameter += [
+                'sem' => $filterSemua['sem'],
+                'kelas_filter' => $filterSemua['kelas_filter'],
+                'ta' => $filterSemua['ta'],
+                'hide_empty' => $filterSemua['hide_empty'] ? '1' : '0',
+                'allowed_ta' => $filterSemua['allowed_ta'],
+            ];
+            if ($filterSemua['sem'] === 'Semua') {
+                $parameter['slots'] = $filterSemua['slots'];
+                $parameter['slots_present'] = '1';
+            }
+        } elseif ($jenis !== 'bio' && $riwayat?->tahunAjaran && $semester) {
+            // Legacy all downloads still use the selected open period.
             $parameter['ta'] = $riwayat->tahunAjaran->nama;
             $parameter['sem'] = $semester;
             if ($riwayat->kelas) {
@@ -91,6 +116,17 @@ class DokumenSiswaPdf
             Request::create('/', 'GET', $parameter),
             [$siswa->id]
         );
+
+        if ($filterSemua !== null && in_array('naik', $isi, true)) {
+            $adaKeputusanKenaikan = collect($data['siswaItems'][0]['riwayat'] ?? [])
+                ->contains(static fn (array $riwayatData): bool => filled(
+                    $riwayatData['riwayatKelas']->keputusan_kenaikan
+                ));
+            if (! $adaKeputusanKenaikan) {
+                $isi = array_values(array_diff($isi, ['naik']));
+                $data['optNaik'] = false;
+            }
+        }
 
         if ($jenis === 'nilai' && $riwayat && $semester) {
             $tingkat = (string) ($riwayat->kelas?->tingkat

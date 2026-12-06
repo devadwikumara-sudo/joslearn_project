@@ -32,7 +32,13 @@ class NilaiApiController extends Controller
 
         if (! $periode) {
             return response()->json([
-                'data' => ['periode' => [], 'terpilih' => null, 'nilai' => [], 'rata_rata' => null],
+                'data' => [
+                    'periode' => [],
+                    'tahun_ajaran_unduhan' => self::tahunAjaranUnduhan($siswa, []),
+                    'terpilih' => null,
+                    'nilai' => [],
+                    'rata_rata' => null,
+                ],
             ]);
         }
 
@@ -45,6 +51,7 @@ class NilaiApiController extends Controller
         return response()->json([
             'data' => [
                 'periode'  => $periode,
+                'tahun_ajaran_unduhan' => self::tahunAjaranUnduhan($siswa, $periode),
                 'terpilih' => [
                     'tahun_ajaran_id' => $terpilih['tahun_ajaran_id'],
                     'tahun_ajaran'    => $terpilih['tahun_ajaran'],
@@ -94,6 +101,68 @@ class NilaiApiController extends Controller
                     ['nama' => 'Genap', 'terbuka' => $genapTerbuka],
                 ],
             ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Rentang tahun ajaran sekolah siswa, termasuk tahun yang bisa disimpulkan
+     * dari tingkat kelas terakhir ketika sebagian riwayat belum tercatat.
+     *
+     * @param  array<int, array<string, mixed>>  $periode
+     * @return array<int, string>
+     */
+    public static function tahunAjaranUnduhan(SiswaBiodata $siswa, array $periode): array
+    {
+        $tahunMulai = [];
+        $kandidatAngkatan = [];
+
+        foreach ($periode as $item) {
+            $namaTahun = (string) ($item['tahun_ajaran'] ?? '');
+            if (preg_match('/^(\d{4})\/(\d{4})$/', $namaTahun, $match) !== 1
+                || (int) $match[2] !== (int) $match[1] + 1
+            ) {
+                continue;
+            }
+
+            $tahun = (int) $match[1];
+            $tahunMulai[] = $tahun;
+            $tingkat = strtoupper((string) (
+                $item['tingkat']
+                ?? Semester::tingkatDariNamaKelas((string) ($item['kelas'] ?? ''))
+                ?? ''
+            ));
+            $indeksTingkat = array_search($tingkat, ['X', 'XI', 'XII'], true);
+            if ($indeksTingkat !== false) {
+                $kandidatAngkatan[] = $tahun - $indeksTingkat;
+            }
+        }
+
+        $tanggalDiterima = (string) $siswa->tanggal_diterima;
+        if (preg_match('/^(\d{4})-(\d{2})/', $tanggalDiterima, $match) === 1) {
+            $tahunMasuk = (int) $match[1] - ((int) $match[2] < 7 ? 1 : 0);
+            $tahunMulai[] = $tahunMasuk;
+        }
+
+        $tahunLulus = trim((string) $siswa->tahun_lulus);
+        if (preg_match('/^\d{4}$/', $tahunLulus) === 1) {
+            $tahunMulai[] = (int) $tahunLulus - 1;
+        }
+
+        if ($tahunMulai === []) {
+            return [];
+        }
+
+        $awal = min([...$tahunMulai, ...$kandidatAngkatan]);
+        $akhir = max($tahunMulai);
+        if ($awal > $akhir) {
+            return [];
+        }
+
+        $hasil = [];
+        for ($tahun = $awal; $tahun <= $akhir; $tahun++) {
+            $hasil[] = $tahun.'/'.($tahun + 1);
         }
 
         return $hasil;

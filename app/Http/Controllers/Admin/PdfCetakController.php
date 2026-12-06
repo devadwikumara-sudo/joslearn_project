@@ -364,6 +364,12 @@ class PdfCetakController extends Controller
                     return ($r->tahunAjaran?->nama ?? '') === $filterTa;
                 });
             }
+            $allowedTa = $request->input('allowed_ta');
+            if (is_array($allowedTa)) {
+                $riwayatSorted = $riwayatSorted->filter(function ($r) use ($allowedTa) {
+                    return in_array($r->tahunAjaran?->nama, $allowedTa, true);
+                });
+            }
             if ($filterKelas !== 'Semua') {
                 $riwayatSorted = $riwayatSorted->filter(function ($r) use ($filterKelas) {
                     return ($r->kelas?->nama ?? '') === $filterKelas;
@@ -533,6 +539,8 @@ class PdfCetakController extends Controller
         // riwayat/data siswa aktual, bukan nilai sampel yang sama untuk semua siswa.
         $coverKelas = null;
         $coverAngkatan = null;
+        $tahunLulusSiswa = [];
+        $semuaSiswaLulus = $siswaCollection->isNotEmpty();
         foreach ($siswaCollection as $s) {
             $riwayatAktif = $s->riwayatKelas
                 ->filter(fn (SiswaRiwayatKelas $rk): bool => $rk->status === 'Aktif'
@@ -553,18 +561,43 @@ class PdfCetakController extends Controller
             if ($s->tanggal_diterima && preg_match('/^(\d{4})/', (string) $s->tanggal_diterima, $match)) {
                 $angkatanCandidates[] = (int) $match[1];
             }
-            if ($riwayatTerbaru?->tahunAjaran?->nama
-                && preg_match('/^(\d{4})/', (string) $riwayatTerbaru->tahunAjaran->nama, $match)) {
-                $angkatanCandidates[] = (int) $match[1];
+            foreach ($s->riwayatKelas as $riwayat) {
+                $namaTahun = (string) ($riwayat->tahunAjaran?->nama ?? '');
+                if (preg_match('/^(\d{4})\/\d{4}$/', $namaTahun, $match) !== 1) {
+                    continue;
+                }
+
+                $tingkat = strtoupper((string) (
+                    $riwayat->kelas?->tingkat
+                    ?? Semester::tingkatDariNamaKelas($riwayat->kelas?->nama ?? '')
+                    ?? ''
+                ));
+                $indeksTingkat = array_search($tingkat, ['X', 'XI', 'XII'], true);
+                $angkatanCandidates[] = (int) $match[1] - ($indeksTingkat === false ? 0 : $indeksTingkat);
             }
             if ($angkatanCandidates !== []) {
                 $angkatan = min($angkatanCandidates);
                 $coverAngkatan = $coverAngkatan === null ? $angkatan : min($coverAngkatan, $angkatan);
             }
+
+            if (! $s->isGraduated()) {
+                $semuaSiswaLulus = false;
+                continue;
+            }
+
+            $tahunLulus = $this->tahunLulusSiswa($s);
+            if ($tahunLulus === null) {
+                $semuaSiswaLulus = false;
+            } else {
+                $tahunLulusSiswa[$tahunLulus] = true;
+            }
         }
         $coverKelasList = [[
             'kelas' => $coverKelas ?: 'X-1',
             'angkatan' => $coverAngkatan ?: 2023,
+            'tahun_lulus' => $semuaSiswaLulus && count($tahunLulusSiswa) === 1
+                ? (string) array_key_first($tahunLulusSiswa)
+                : null,
         ]];
         $showCover = true;
 
@@ -715,5 +748,28 @@ class PdfCetakController extends Controller
     private function semesterTerm(string|int $semester): string
     {
         return $semester === 2 || strtolower((string) $semester) === 'genap' ? 'Genap' : 'Ganjil';
+    }
+
+    private function tahunLulusSiswa(SiswaBiodata $siswa): ?string
+    {
+        $tahunLulus = trim((string) $siswa->tahun_lulus);
+        if (preg_match('/^\d{4}$/', $tahunLulus) === 1) {
+            return $tahunLulus;
+        }
+
+        $riwayatLulus = $siswa->riwayatKelas
+            ->filter(fn (SiswaRiwayatKelas $riwayat): bool => $riwayat->status === 'Lulus')
+            ->sortBy(fn (SiswaRiwayatKelas $riwayat): string => $riwayat->tahunAjaran?->nama ?? '')
+            ->last();
+        $namaTahun = (string) ($riwayatLulus?->tahunAjaran?->nama ?? '');
+        if (preg_match('/^\d{4}\/(\d{4})$/', $namaTahun, $match) === 1) {
+            return $match[1];
+        }
+
+        $tanggalKeluar = (string) $siswa->tanggal_keluar;
+
+        return preg_match('/^(\d{4})/', $tanggalKeluar, $match) === 1
+            ? $match[1]
+            : null;
     }
 }
