@@ -9,10 +9,40 @@
         </div>
     </div>
 
+    @if($siswaTerhapus->isNotEmpty() || $guruTerhapus->isNotEmpty())
+        <div class="bar" style="flex-wrap:wrap;justify-content:space-between;margin-bottom:12px">
+            <span id="trash-selection-count" class="sub" aria-live="polite">Belum ada data dipilih.</span>
+            <form
+                id="trash-batch-delete-form"
+                method="POST"
+                action="{{ route('admin.sampah.hapus-permanen-terpilih') }}"
+                style="display:none"
+                data-confirm="Hapus permanen semua data yang dipilih? Tindakan ini tidak dapat dibatalkan."
+                data-confirm-title="Hapus data terpilih secara permanen?"
+                data-confirm-ok="Ya, hapus permanen"
+                data-confirm-variant="danger"
+            >
+                @csrf
+                @method('DELETE')
+            </form>
+            <button type="submit" form="trash-batch-delete-form" id="trash-batch-delete-button" class="btn x" disabled>
+                🗑 Hapus permanen terpilih
+            </button>
+        </div>
+    @endif
+
     <div class="tw">
         <table>
             <thead>
                 <tr>
+                    <th style="width:44px">
+                        <input
+                            type="checkbox"
+                            id="trash-select-all"
+                            aria-label="Pilih semua data terhapus"
+                            {{ $siswaTerhapus->isEmpty() && $guruTerhapus->isEmpty() ? 'disabled' : '' }}
+                        >
+                    </th>
                     <th>Informasi Entitas</th>
                     <th style="width:120px">Tipe Data</th>
                     <th style="width:170px">Waktu Dihapus</th>
@@ -25,6 +55,16 @@
                 @foreach($siswaTerhapus as $s)
                     @php $adaData = true; @endphp
                     <tr>
+                        <td>
+                            <input
+                                type="checkbox"
+                                class="trash-select-row"
+                                form="trash-batch-delete-form"
+                                name="selected[siswa][]"
+                                value="{{ $s->id }}"
+                                aria-label="Pilih siswa {{ $s->nama_lengkap }}"
+                            >
+                        </td>
                         <td>
                             <strong style="color:var(--admin-text);font-size:13.5px">{{ $s->nama_lengkap }}</strong>
                             <br><small style="color:var(--mu);font-size:11.5px">NISN: <code>{{ $s->nisn }}</code> &middot; NIS: {{ $s->nomor_induk ?: '-' }}</small>
@@ -53,6 +93,16 @@
                     @php $adaData = true; @endphp
                     <tr>
                         <td>
+                            <input
+                                type="checkbox"
+                                class="trash-select-row"
+                                form="trash-batch-delete-form"
+                                name="selected[guru][]"
+                                value="{{ $g->id }}"
+                                aria-label="Pilih guru {{ $g->nama }}"
+                            >
+                        </td>
+                        <td>
                             <strong style="color:var(--admin-text);font-size:13.5px">{{ $g->nama }}</strong>
                             <br><small style="color:var(--mu);font-size:11.5px">NIP: <code>{{ $g->nip ?: '-' }}</code> &middot; NUPTK: {{ $g->nuptk ?: '-' }}</small>
                         </td>
@@ -78,7 +128,7 @@
 
                 @if(!$adaData)
                     <tr>
-                        <td colspan="4" style="text-align:center;color:var(--mu);padding:36px">
+                        <td colspan="5" style="text-align:center;color:var(--mu);padding:36px">
                             <div style="font-size:32px;margin-bottom:8px">🗑</div>
                             <div style="font-size:14px;font-weight:600">Tempat sampah kosong.</div>
                             <p class="sub" style="margin:4px 0 0">Tidak ada data siswa atau guru yang sedang berada di dalam penampungan sampah.</p>
@@ -89,3 +139,42 @@
         </table>
     </div>
 </div>
+
+@push('scripts')
+<script>
+const trashSelectAll = document.getElementById('trash-select-all');
+const trashSelectRows = document.querySelectorAll('.trash-select-row');
+const trashBatchDeleteButton = document.getElementById('trash-batch-delete-button');
+const trashSelectionCount = document.getElementById('trash-selection-count');
+
+function updateTrashSelection() {
+    const selectedCount = document.querySelectorAll('.trash-select-row:checked').length;
+
+    if (trashBatchDeleteButton) {
+        trashBatchDeleteButton.disabled = selectedCount === 0;
+    }
+
+    if (trashSelectionCount) {
+        trashSelectionCount.textContent = selectedCount === 0
+            ? 'Belum ada data dipilih.'
+            : `${selectedCount} data dipilih.`;
+    }
+
+    if (trashSelectAll) {
+        trashSelectAll.checked = trashSelectRows.length > 0 && selectedCount === trashSelectRows.length;
+        trashSelectAll.indeterminate = selectedCount > 0 && selectedCount < trashSelectRows.length;
+    }
+}
+
+trashSelectAll?.addEventListener('change', () => {
+    trashSelectRows.forEach((checkbox) => {
+        checkbox.checked = trashSelectAll.checked;
+    });
+    updateTrashSelection();
+});
+
+trashSelectRows.forEach((checkbox) => {
+    checkbox.addEventListener('change', updateTrashSelection);
+});
+</script>
+@endpush

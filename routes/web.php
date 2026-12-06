@@ -276,6 +276,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin.only'])->grou
     Route::get('/sampah', fn () => redirect()->route('admin.setting', ['tab' => 'sampah']))->name('sampah');
     Route::post('/sampah/pulihkan', [SettingController::class, 'pulihkan'])->name('sampah.pulihkan');
     Route::delete('/sampah/hapus-permanen', [SettingController::class, 'hapusPermanenSampah'])->name('sampah.hapus-permanen');
+    Route::delete('/sampah/hapus-permanen/terpilih', [SettingController::class, 'hapusPermanenSampahTerpilih'])
+        ->name('sampah.hapus-permanen-terpilih');
 
     // Setting (setting.png)
     Route::get('/setting', [SettingController::class, 'index'])->name('setting');

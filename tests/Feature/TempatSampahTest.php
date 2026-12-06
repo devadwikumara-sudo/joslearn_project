@@ -21,6 +21,7 @@ class TempatSampahTest extends TestCase
         Schema::dropIfExists('guru_biodata');
         Schema::dropIfExists('siswa_biodata');
         Schema::dropIfExists('akun_pengguna');
+        Schema::dropIfExists('catatan_aktivitas');
 
         Schema::create('akun_pengguna', function (Blueprint $table): void {
             $table->id();
@@ -34,6 +35,17 @@ class TempatSampahTest extends TestCase
             $table->boolean('wajib_ganti_password')->default(false);
             $table->rememberToken();
             $table->timestamps();
+        });
+        Schema::create('catatan_aktivitas', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('pengguna_id')->nullable();
+            $table->string('peran', 10)->nullable();
+            $table->string('aksi', 60);
+            $table->string('keterangan', 500)->nullable();
+            $table->string('objek_tipe', 40)->nullable();
+            $table->unsignedBigInteger('objek_id')->nullable();
+            $table->string('alamat_ip', 45)->nullable();
+            $table->timestamp('created_at')->nullable();
         });
         Schema::create('siswa_biodata', function (Blueprint $table): void {
             $table->id();
@@ -58,6 +70,7 @@ class TempatSampahTest extends TestCase
         Schema::dropIfExists('guru_biodata');
         Schema::dropIfExists('siswa_biodata');
         Schema::dropIfExists('akun_pengguna');
+        Schema::dropIfExists('catatan_aktivitas');
         DB::purge();
 
         parent::tearDown();
@@ -92,6 +105,9 @@ class TempatSampahTest extends TestCase
         $response->assertSee('Guru Terhapus');
         $response->assertDontSee('Siswa Aktif');
         $response->assertDontSee('Guru Aktif');
+        $response->assertSee('id="trash-select-all"', false);
+        $response->assertSee('name="selected[siswa][]"', false);
+        $response->assertSee('name="selected[guru][]"', false);
     }
 
     public function test_most_recently_deleted_student_is_listed_first(): void
@@ -266,6 +282,73 @@ class TempatSampahTest extends TestCase
         $this->assertDatabaseMissing('guru_biodata', ['id' => $guru->id]);
     }
 
+    public function test_admin_can_batch_permanently_delete_selected_students_and_teachers_from_the_trash(): void
+    {
+        $siswaPertama = $this->makeSiswa('Siswa Terpilih Satu');
+        $siswaKedua = $this->makeSiswa('Siswa Terpilih Dua');
+        $guruTerpilih = $this->makeGuru('Guru Terpilih');
+        $siswaTidakTerpilih = $this->makeSiswa('Siswa Tidak Terpilih');
+        $siswaPertama->delete();
+        $siswaKedua->delete();
+        $guruTerpilih->delete();
+        $siswaTidakTerpilih->delete();
+        $admin = $this->makeUser('admin', 'admin-uji');
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->delete(route('admin.sampah.hapus-permanen-terpilih'), [
+                'selected' => [
+                    'siswa' => [$siswaPertama->id, $siswaKedua->id],
+                    'guru' => [$guruTerpilih->id],
+                ],
+            ]);
+
+        $response->assertRedirect(route('admin.setting', ['tab' => 'sampah']));
+        $response->assertSessionHas('success', '3 data dari Tempat Sampah berhasil dihapus permanen.');
+        $this->assertDatabaseMissing('siswa_biodata', ['id' => $siswaPertama->id]);
+        $this->assertDatabaseMissing('siswa_biodata', ['id' => $siswaKedua->id]);
+        $this->assertDatabaseMissing('guru_biodata', ['id' => $guruTerpilih->id]);
+        $this->assertSoftDeleted($siswaTidakTerpilih);
+        $this->assertDatabaseHas('catatan_aktivitas', [
+            'pengguna_id' => $admin->id,
+            'aksi' => 'hapus_permanen_sampah_massal',
+            'keterangan' => 'Menghapus permanen 3 data dari Tempat Sampah (2 siswa, 1 guru).',
+            'objek_tipe' => 'tempat_sampah',
+        ]);
+    }
+
+    public function test_batch_permanent_delete_rejects_empty_selection(): void
+    {
+        $siswa = $this->makeSiswa('Siswa Tetap di Sampah');
+        $siswa->delete();
+
+        $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->from(route('admin.setting', ['tab' => 'sampah']))
+            ->delete(route('admin.sampah.hapus-permanen-terpilih'), ['selected' => []])
+            ->assertRedirect(route('admin.setting', ['tab' => 'sampah']))
+            ->assertSessionHasErrors('selected');
+
+        $this->assertSoftDeleted($siswa);
+        $this->assertDatabaseCount('catatan_aktivitas', 0);
+    }
+
+    public function test_batch_permanent_delete_does_not_remove_any_records_if_an_active_record_is_selected(): void
+    {
+        $siswaTerhapus = $this->makeSiswa('Siswa Terhapus');
+        $siswaAktif = $this->makeSiswa('Siswa Aktif');
+        $siswaTerhapus->delete();
+
+        $this->actingAs($this->makeUser('admin', 'admin-uji'))
+            ->delete(route('admin.sampah.hapus-permanen-terpilih'), [
+                'selected' => ['siswa' => [$siswaTerhapus->id, $siswaAktif->id]],
+            ])
+            ->assertNotFound();
+
+        $this->assertSoftDeleted($siswaTerhapus);
+        $this->assertDatabaseHas('siswa_biodata', ['id' => $siswaAktif->id, 'deleted_at' => null]);
+        $this->assertDatabaseCount('catatan_aktivitas', 0);
+    }
+
     public function test_permanent_delete_with_an_unknown_type_changes_nothing(): void
     {
         $siswa = $this->makeSiswa('Budi Santoso');
@@ -290,6 +373,11 @@ class TempatSampahTest extends TestCase
             ->assertForbidden();
         $this->actingAs($teacher)
             ->delete(route('admin.sampah.hapus-permanen'), ['tipe' => 'siswa', 'id' => $siswa->id])
+            ->assertForbidden();
+        $this->actingAs($teacher)
+            ->delete(route('admin.sampah.hapus-permanen-terpilih'), [
+                'selected' => ['siswa' => [$siswa->id]],
+            ])
             ->assertForbidden();
 
         $this->assertSoftDeleted($siswa);
