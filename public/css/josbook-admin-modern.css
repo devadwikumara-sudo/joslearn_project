@@ -3917,6 +3917,96 @@ div[id^="md-"],
     color: var(--admin-text);
 }
 
+.admin-pagination {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.admin-pagination-summary {
+    margin: 0;
+    color: var(--admin-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.mn nav.admin-pagination .admin-pagination-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 2px 3px;
+    scrollbar-width: none;
+}
+
+.mn nav.admin-pagination .admin-pagination-links::-webkit-scrollbar {
+    display: none;
+}
+
+.mn nav.admin-pagination .admin-pagination-links a,
+.mn nav.admin-pagination .admin-pagination-links span {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 9px;
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    background: var(--admin-surface);
+    color: var(--admin-text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all var(--admin-transition);
+}
+
+.mn nav.admin-pagination .admin-pagination-links a:hover {
+    border-color: var(--admin-primary);
+    background: var(--admin-primary-lighter);
+    color: var(--admin-primary);
+}
+
+.mn nav.admin-pagination .admin-pagination-links span[aria-current="page"] {
+    border-color: var(--admin-primary);
+    background: var(--admin-primary);
+    color: #fff;
+    box-shadow: var(--admin-shadow-primary);
+}
+
+.mn nav.admin-pagination .admin-pagination-links .admin-pagination-control {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+}
+
+.mn nav.admin-pagination .admin-pagination-links .admin-pagination-disabled {
+    background: var(--admin-surface);
+    color: #a0aec0;
+    cursor: not-allowed;
+}
+
+.mn nav.admin-pagination .admin-pagination-links .admin-pagination-ellipsis {
+    min-width: 20px;
+    padding: 0 2px;
+    border-color: transparent;
+    background: transparent;
+}
+
+.admin-pagination-control svg {
+    width: 16px;
+    height: 16px;
+}
+
 @keyframes josbook-confirm-enter {
     from {
         opacity: 0;
