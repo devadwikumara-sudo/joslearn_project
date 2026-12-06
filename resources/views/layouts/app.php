@@ -9,6 +9,8 @@
     @endif
     <meta name="app-base-url" content="{{ url('/') }}">
     <title>@yield('title', 'JosBook — Portal Akademik')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/josbook-logo.png') }}?v=2">
+    <link rel="shortcut icon" type="image/png" href="{{ asset('images/josbook-logo.png') }}?v=2">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/josbook.css') }}?v={{ file_exists(public_path('css/josbook.css')) ? filemtime(public_path('css/josbook.css')) : time() }}">

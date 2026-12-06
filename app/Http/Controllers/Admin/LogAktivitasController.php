@@ -17,15 +17,17 @@ class LogAktivitasController extends Controller
         $lf = $request->input('lf', '');
         $lq = trim($request->input('lq', ''));
 
-        $query = CatatanAktivitas::with('pengguna')
+        $query = CatatanAktivitas::with('pengguna.guru')
             ->forAdminLog($lf, $lq)
             ->latest('id');
         $rows = $query->get();
 
         $exportRows = $rows->map(static function (CatatanAktivitas $item): array {
             $waktu = $item->created_at ? $item->created_at->format('Y-m-d H:i:s') : '-';
-            $pengguna = $item->pengguna->username ?? $item->peran ?? 'Sistem';
-            $aktivitas = $item->keterangan ?: $item->aksi;
+            $pengguna = $item->pengguna
+                ? $item->pengguna->nama.' · '.$item->pengguna->username
+                : ($item->peran ?? 'Sistem');
+            $aktivitas = $item->keterangan_rapi ?: $item->aksi;
 
             return [$waktu, $pengguna, $aktivitas];
         })->all();

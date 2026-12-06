@@ -56,12 +56,12 @@
                         <td>
                             <div style="display:inline-flex;align-items:center;gap:6px">
                                 <span class="bd" style="font-size:11px;font-weight:700;background:#eff6ff;color:var(--admin-primary);border:1px solid #bfdbfe">
-                                    {{ $log->pengguna->username ?? $log->peran ?? 'Sistem' }}
+                                    {{ $log->pengguna ? $log->pengguna->nama.' · '.$log->pengguna->username : ($log->peran ?? 'Sistem') }}
                                 </span>
                             </div>
                         </td>
                         <td>
-                            <b style="color:var(--admin-text);font-size:13px">{{ $log->keterangan ?: $log->aksi }}</b>
+                            <b style="color:var(--admin-text);font-size:13px">{{ $log->keterangan_rapi ?: $log->aksi }}</b>
                         </td>
                     </tr>
                 @empty
