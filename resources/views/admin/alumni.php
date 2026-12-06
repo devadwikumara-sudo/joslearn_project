@@ -55,17 +55,6 @@
     .alumni-stats{margin-bottom:12px}
     .alumni-row{cursor:pointer}
     .alumni-row:hover{background:#f3f7fc}
-    .alumni-pagination{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px}
-    .alumni-pagination-summary{margin:0;color:var(--admin-text-secondary);font-size:12px;line-height:1.5;text-align:center}
-    .mn nav.alumni-pagination .alumni-pagination-links{display:flex;align-items:center;justify-content:center;gap:4px;max-width:100%;overflow-x:auto;padding:2px 3px;scrollbar-width:none}
-    .mn nav.alumni-pagination .alumni-pagination-links::-webkit-scrollbar{display:none}
-    .mn nav.alumni-pagination .alumni-pagination-links a,.mn nav.alumni-pagination .alumni-pagination-links span{box-sizing:border-box;display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 9px;border:1px solid var(--admin-border);border-radius:8px;background:var(--admin-surface);color:var(--admin-text-secondary);font-size:12.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;transition:all var(--admin-transition)}
-    .mn nav.alumni-pagination .alumni-pagination-links a:hover{border-color:var(--admin-primary);background:var(--admin-primary-lighter);color:var(--admin-primary)}
-    .mn nav.alumni-pagination .alumni-pagination-links span[aria-current="page"]{border-color:var(--admin-primary);background:var(--admin-primary);color:#fff;box-shadow:var(--admin-shadow-primary)}
-    .mn nav.alumni-pagination .alumni-pagination-links .alumni-pagination-control{width:36px;min-width:36px;padding:0}
-    .mn nav.alumni-pagination .alumni-pagination-links .alumni-pagination-disabled{background:var(--admin-surface);color:#a0aec0;cursor:not-allowed}
-    .mn nav.alumni-pagination .alumni-pagination-links .alumni-pagination-ellipsis{min-width:20px;padding:0 2px;border-color:transparent;background:transparent}
-    .alumni-pagination-control svg{width:16px;height:16px}
     #alumni-table-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
     #alumni-table-scroll::-webkit-scrollbar{display:none}
     .alumni-horizontal-scrollbar{position:fixed;z-index:900;bottom:10px;display:none;height:18px;overflow-x:auto;overflow-y:hidden;border:1px solid #cbd5e1;border-radius:999px;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.18);scrollbar-color:#64748b #e2e8f0;scrollbar-width:thin}
@@ -316,7 +305,7 @@
     </div>
 
     @if($alumni->hasPages())
-        {{ $alumni->links('admin.pagination.alumni') }}
+        {{ $alumni->links('admin.pagination.numbered') }}
     @endif
 </div>
 
