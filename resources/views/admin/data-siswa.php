@@ -139,9 +139,9 @@
             <b>{{ $siswaList ? $siswaList->total() : 0 }}</b> Siswa
         </span>
         <div class="student-table-actions">
-            <button type="button" class="btn o" onclick="cetakPdfTerpilih()">📄 PDF terpilih</button>
-            <button type="button" class="btn o" onclick="cetakPdfSemua()">📑 PDF hasil filter</button>
-            <button type="button" class="btn o" onclick="cetakPdfSemuaSiswa()">📚 PDF semua siswa</button>
+            <button type="button" class="btn o" data-student-pdf-action onclick="cetakPdfTerpilih()">📄 PDF terpilih</button>
+            <button type="button" class="btn o" data-student-pdf-action onclick="cetakPdfSemua()">📑 PDF hasil filter</button>
+            <button type="button" class="btn o" data-student-pdf-action onclick="cetakPdfSemuaSiswa()">📚 PDF semua siswa</button>
             <button type="button" class="btn o" onclick="openBulkMovePanel()">⇄ Pindah kelas</button>
             <button type="button" id="delete-selected-button" class="btn x" onclick="deleteSelectedStudents()" disabled>🗑 Hapus terpilih</button>
             @if($kelasSelected !== '' && $kelasSelected !== '*')
@@ -321,6 +321,12 @@
         'formData' => $formData,
         'formCloseUrl' => $formCloseUrl,
         'formOpen' => $formOpen,
+        'printFilters' => [
+            'target_kelas' => $kelasSelected !== '' ? $kelasSelected : '*',
+            'target_ta' => (string) $tahunAjaranTerpilihId,
+            'q' => $search,
+            'st' => in_array($statusFilter, ['Aktif', 'Lulus', 'Pindah keluar'], true) ? $statusFilter : '',
+        ],
     ])
 @endif
 
@@ -493,6 +499,25 @@ function cetakPdfSemuaSiswa() {
 }
 
 function openBookPdf(filters) {
+    const form = document.getElementById('form-pendataan-siswa');
+    if (form && form.dataset.dirty === '1') {
+        if (window.confirm('Data belum disimpan. Simpan dulu lalu lanjutkan pencetakan yang dipilih?')) {
+            const printFilters = {
+                target_kelas: filters.target_kelas || '',
+                target_ta: filters.target_ta || '',
+                q: filters.q || '',
+                st: filters.st || '',
+                ids: filters.ids || ''
+            };
+            Object.entries(printFilters).forEach(function([key, value]) {
+                const input = form.querySelector('[name="_print_' + key + '"]');
+                if (input) input.value = value;
+            });
+            form.requestSubmit(document.getElementById('btn-save-and-print'));
+        }
+        return;
+    }
+
     const url = new URL(@json(route('admin.pdf.batch')), window.location.origin);
     Object.entries(filters).forEach(function([key, value]) {
         if (value !== '' && value !== null) url.searchParams.set(key, value);

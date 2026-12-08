@@ -2691,7 +2691,7 @@
         if (!container) return;
         const isSuccess = failure === null;
         const rows = summary.map(item =>
-            `<li>${escapeHtml(ALL_IMPORT_LABELS[item.type])}: ${item.count} tersimpan${item.skipped ? `, ${item.skipped} gagal/dilewati` : ''}</li>`
+            `<li>${escapeHtml(ALL_IMPORT_LABELS[item.type])}: ${item.count} tersimpan${item.skipped ? `, ${item.skipped} gagal/dilewati` : ''}${item.unlinked ? `, ${item.unlinked} tanpa riwayat kelas` : ''}</li>`
         ).join('');
         container.innerHTML = `<div class="card" style="margin-top:14px;border-left:4px solid ${isSuccess ? '#27ae60' : '#c0392b'};padding:20px">
             <h3>${isSuccess ? 'Import Semua selesai' : 'Import Semua berhenti'}</h3>
@@ -2749,7 +2749,8 @@
             summary.push({
                 type: group.type,
                 count: Number(result?.count) || 0,
-                skipped: Number(result?.skipped) || 0
+                skipped: Number(result?.skipped) || 0,
+                unlinked: Number(result?.unlinked_count) || 0
             });
             if (!result) {
                 I.allBatchActive = false;
@@ -3109,6 +3110,7 @@
             let skipped = 0;
             let activeCount = 0;
             let graduatedCount = 0;
+            let unlinkedCount = 0;
             let lastResponse = null;
             let processedRows = 0;
 
@@ -3128,6 +3130,7 @@
                 skipped += Number(lastResponse.skipped) || 0;
                 activeCount += Number(lastResponse.active_count) || 0;
                 graduatedCount += Number(lastResponse.graduated_count) || 0;
+                unlinkedCount += Number(lastResponse.unlinked_count) || 0;
                 errors.push(...(Array.isArray(lastResponse.errors) ? lastResponse.errors : []));
             }
 
@@ -3138,9 +3141,10 @@
                 skipped,
                 active_count: activeCount,
                 graduated_count: graduatedCount,
+                unlinked_count: unlinkedCount,
                 errors,
                 message: I.t === 'siswa'
-                    ? `Berhasil mengimpor ${count} data siswa: ${activeCount} siswa aktif masuk Data Siswa, ${graduatedCount} siswa lulus masuk Alumni${skipped ? ` (${skipped} baris gagal/dilewati)` : ''}.`
+                    ? `Berhasil menyimpan ${count} data siswa: ${activeCount} aktif, ${graduatedCount} lulus, ${unlinkedCount} tanpa riwayat kelas, ${skipped} baris dilewati.`
                     : `Berhasil mengimpor ${count} data ${I.t}${skipped ? ` (${skipped} baris gagal/dilewati)` : ''}.`
             };
             const container = document.getElementById('josbook-import-preview-area');

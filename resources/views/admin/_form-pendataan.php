@@ -6,6 +6,7 @@
     $alumniEdit = (bool) ($formData['alumniEdit'] ?? false);
     $alumniTracking = $formData['alumniTracking'] ?? null;
     $alumniReturn = $formData['alumniReturn'] ?? [];
+    $printFilters = $printFilters ?? [];
     $tahunAjaranForm = old('tahun_ajaran', $tahunAjaranTerpilih);
     $riwayatTerpilih = $edit?->riwayatKelas->firstWhere('tahunAjaran.nama', $tahunAjaranForm);
     $lampiranBerkas = [
@@ -69,6 +70,15 @@
         display: flex;
         align-items: center;
         gap: 14px;
+    }
+    .sf-unsaved-banner {
+        margin: 12px 20px 0;
+        padding: 10px 12px;
+        border: 1px solid #f5cf7a;
+        border-radius: 10px;
+        background: #fffbeb;
+        color: #854d0e;
+        font-size: 12px;
     }
 
     .student-form-head-icon {
@@ -510,10 +520,17 @@
     </div>
 
     {{-- Form Wrapping Header, Tabs, Body, and Sticky Footer --}}
-    <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data" id="form-pendataan-siswa" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0;margin:0">
+    <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data" id="form-pendataan-siswa" data-dirty="{{ old('_form_panel') === '1' ? '1' : '0' }}" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0;margin:0">
         @csrf
         <input type="hidden" name="_form_panel" value="1">
         <input type="hidden" name="_form_mode" value="{{ $edit ? 'edit' : 'create' }}">
+        @if(! $alumniEdit)
+            <input type="hidden" name="_print_target_kelas" value="{{ $printFilters['target_kelas'] ?? '*' }}">
+            <input type="hidden" name="_print_target_ta" value="{{ $printFilters['target_ta'] ?? '*' }}">
+            <input type="hidden" name="_print_q" value="{{ $printFilters['q'] ?? '' }}">
+            <input type="hidden" name="_print_st" value="{{ $printFilters['st'] ?? '' }}">
+            <input type="hidden" name="_print_ids" value="">
+        @endif
         @if($edit)
             @method('PUT')
             <input type="hidden" name="_form_siswa" value="{{ $edit->id }}">
@@ -527,6 +544,10 @@
             <input type="hidden" name="return_aq" value="{{ $alumniReturn['aq'] ?? '' }}">
             <input type="hidden" name="return_page" value="{{ $alumniReturn['page'] ?? '' }}">
         @endif
+        <div id="student-unsaved-banner" class="sf-unsaved-banner" role="status" @if(old('_form_panel') !== '1') hidden @endif>
+            <strong>Ada perubahan belum disimpan.</strong>
+            <span> Simpan data sebelum mencetak PDF atau meninggalkan halaman.</span>
+        </div>
 
         {{-- Tabs Navigation Bar --}}
         <div class="student-form-nav">
@@ -1378,6 +1399,11 @@
             <div class="sf-foot-actions">
                 <button type="button" class="btn o" id="btn-next" style="padding:8px 16px;font-size:12.5px">Berikutnya ›</button>
                 <a href="{{ $cancelUrl }}" class="btn o" onclick="return closeStudentForm(event)" style="padding:8px 16px;font-size:12.5px">Batal</a>
+                @if(! $alumniEdit)
+                    <button type="submit" class="btn o" id="btn-save-and-print" name="simpan_lalu_cetak" value="1" style="padding:8px 14px;font-size:12.5px">
+                        💾 Simpan lalu cetak
+                    </button>
+                @endif
                 <button type="submit" class="btn" style="background:linear-gradient(135deg, #1967d2 0%, #05286b 100%);color:#ffffff;box-shadow:0 4px 14px rgba(25, 103, 210, 0.35);padding:8px 20px;font-size:12.5px">
                     {{ $edit ? '💾 Simpan Perubahan' : '💾 Simpan Data Siswa' }}
                 </button>
@@ -1435,6 +1461,13 @@ function closeStudentForm(event, modalEl) {
 
     var modal = document.getElementById('student-form-modal');
     if (!modal) return false;
+    var studentForm = document.getElementById('form-pendataan-siswa');
+    if (studentForm && studentForm.dataset.dirty === '1') {
+        if (window.confirm('Data belum disimpan. Simpan dulu sebelum menutup?')) {
+            studentForm.requestSubmit();
+            return false;
+        }
+    }
 
     var isAlumniEdit = @json($alumniEdit);
     if (isAlumniEdit) {
@@ -1467,6 +1500,14 @@ function closeStudentForm(event, modalEl) {
     var btnNext = document.getElementById('btn-next');
     var stepLabel = document.getElementById('sf-step-label');
     var currentIndex = 0;
+    var unsavedBanner = document.getElementById('student-unsaved-banner');
+
+    function setDirty(isDirty) {
+        if (!studentForm) return;
+        studentForm.dataset.dirty = isDirty ? '1' : '0';
+        if (unsavedBanner) unsavedBanner.hidden = !isDirty;
+        window.studentFormHasUnsavedChanges = isDirty;
+    }
 
     var stepNames = [
         '1 dari 11: A. Peserta Didik',
@@ -1510,6 +1551,28 @@ function closeStudentForm(event, modalEl) {
 
     window.sfShowTab = showTab;
     if (studentForm) setupStudentFormValidation(studentForm, panes, showTab);
+    if (studentForm) {
+        setDirty(studentForm.dataset.dirty === '1');
+        studentForm.addEventListener('input', function() {
+            setDirty(true);
+        });
+        studentForm.addEventListener('change', function() {
+            setDirty(true);
+        });
+        studentForm.addEventListener('reset', function() {
+            setDirty(false);
+        });
+        studentForm.addEventListener('submit', function(event) {
+            if (event.defaultPrevented) return;
+            studentForm.dataset.submitting = '1';
+            setDirty(false);
+        });
+        window.addEventListener('beforeunload', function(event) {
+            if (studentForm.dataset.dirty !== '1' || studentForm.dataset.submitting === '1') return;
+            event.preventDefault();
+            event.returnValue = '';
+        });
+    }
 
     var failedFields = {!! json_encode(array_keys($errors->getMessages()), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
     var failedInput = Array.from(formPanel.querySelectorAll('[name]')).find(function(input) {

@@ -521,6 +521,9 @@ class PdfCetakController extends Controller
 
                 return true;
             }));
+            $hasMatchingHistory = collect($riwayatDataList)->contains(
+                static fn (array $historyData): bool => $historyData['riwayatKelas']->exists
+            );
 
             if ($embedPhotos) {
                 $s->foto = FotoSiswa::sebagaiDataUri($s->foto);
@@ -532,6 +535,7 @@ class PdfCetakController extends Controller
             $siswaItems[] = [
                 'siswa' => $s,
                 'riwayat' => $riwayatDataList,
+                'hasMatchingHistory' => $hasMatchingHistory,
             ];
         }
 
@@ -582,6 +586,7 @@ class PdfCetakController extends Controller
 
             if (! $s->isGraduated()) {
                 $semuaSiswaLulus = false;
+
                 continue;
             }
 

@@ -2545,6 +2545,30 @@ class ImportStudentMatchingTest extends TestCase
         $this->assertDatabaseMissing('siswa_biodata', ['nisn' => '0000000341']);
     }
 
+    public function test_active_student_history_uses_the_selected_year_instead_of_row_year(): void
+    {
+        $response = $this->import('siswa', [[
+            'nisn' => '0000000343',
+            'nama' => 'Siswa Aktif Tahun Pilihan',
+            'kelas' => 'X-1',
+            'tahun_ajaran' => '2024/2025',
+            'status' => 'Aktif',
+        ]], 'Ganjil', '2025/2026');
+
+        $response->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('unlinked_count', 0);
+
+        $studentId = (int) DB::table('siswa_biodata')->where('nisn', '0000000343')->value('id');
+        $this->assertSame(
+            '2025/2026',
+            DB::table('siswa_riwayat_kelas')
+                ->join('sekolah_tahun_ajaran', 'sekolah_tahun_ajaran.id', '=', 'siswa_riwayat_kelas.tahun_ajaran_id')
+                ->where('siswa_riwayat_kelas.siswa_id', $studentId)
+                ->value('sekolah_tahun_ajaran.nama')
+        );
+    }
+
     public function test_graduated_student_without_class_is_still_saved_and_listed_as_alumni(): void
     {
         $response = $this->import('siswa', [[
@@ -2834,17 +2858,39 @@ class ImportStudentMatchingTest extends TestCase
             ->assertJsonPath('count', 2)
             ->assertJsonPath('skipped', 1)
             ->assertJsonPath('active_count', 1)
-            ->assertJsonPath('graduated_count', 1);
+            ->assertJsonPath('graduated_count', 1)
+            ->assertJsonPath('unlinked_count', 0);
         $activeStudentId = DB::table('siswa_biodata')->where('nisn', '0000000101')->value('id');
         $graduatedStudentId = DB::table('siswa_biodata')->where('nisn', '0000000102')->value('id');
         $this->assertDatabaseHas('siswa_riwayat_kelas', [
             'siswa_id' => $activeStudentId,
+            'tahun_ajaran_id' => 1,
+            'kelas_id' => 1,
             'status' => 'Aktif',
         ]);
         $this->assertDatabaseHas('siswa_riwayat_kelas', [
             'siswa_id' => $graduatedStudentId,
             'status' => 'Lulus',
         ]);
+    }
+
+    public function test_student_import_reports_graduated_biodata_without_class_history(): void
+    {
+        $response = $this->import('siswa', [[
+            'nisn' => '0000000104',
+            'nama' => 'Siswa Lulus Tanpa Tahun',
+            'kelas' => 'XII-1',
+            'status' => 'Lulus',
+        ]], academicYear: '');
+
+        $response->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('skipped', 0)
+            ->assertJsonPath('unlinked_count', 1)
+            ->assertJsonPath('active_count', 0);
+
+        $studentId = DB::table('siswa_biodata')->where('nisn', '0000000104')->value('id');
+        $this->assertDatabaseMissing('siswa_riwayat_kelas', ['siswa_id' => $studentId]);
     }
 
     public function test_student_import_results_route_graduates_to_alumni_and_active_students_to_data_siswa(): void

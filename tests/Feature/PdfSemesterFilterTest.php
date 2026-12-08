@@ -380,6 +380,29 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('Siswa Aktif Cetak');
     }
 
+    public function test_batch_pdf_explains_empty_student_and_history_filters(): void
+    {
+        $emptySelection = $this->withoutMiddleware()->get(route('admin.pdf.batch'));
+
+        $emptySelection->assertOk()
+            ->assertSee('Tidak ada data siswa untuk filter ini')
+            ->assertSee('Pastikan data sudah disimpan');
+
+        $noMatchingHistory = $this->get(route('admin.pdf.batch', [
+            'ids' => '1',
+            'bio' => 0,
+            'nilai' => 1,
+            'hadir' => 0,
+            'ekskul' => 0,
+            'naik' => 0,
+            'ta' => '2030/2031',
+        ]));
+
+        $noMatchingHistory->assertOk()
+            ->assertSee('Tidak ada riwayat kelas yang cocok dengan filter')
+            ->assertSee('tahun ajaran, kelas, serta semester sudah sesuai');
+    }
+
     public function test_teacher_cannot_print_a_student_outside_the_visible_active_scope(): void
     {
         $activeStudentId = $this->createActiveStudent();

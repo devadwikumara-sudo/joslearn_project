@@ -25,7 +25,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -798,6 +797,7 @@ class ImportBatchController extends Controller
                     'skipped' => $skippedCount,
                     'active_count' => $activeStudentCount,
                     'graduated_count' => $graduatedStudentCount,
+                    'unlinked_count' => $unlinkedCount,
                     'created_years' => count($createdYearIds),
                     'created_histories' => count($createdHistoryIds),
                     'message' => "Berhasil mengimpor {$savedCount} data {$type}".($skippedCount > 0 ? " ({$skippedCount} baris gagal/dilewati)" : '').$creationSummary.'.'.($type === 'guru' ? ' Akun login dapat dibuat terpisah melalui menu Guru & Master.' : ''),
@@ -1495,7 +1495,9 @@ class ImportBatchController extends Controller
             }
 
             $rowTa = null;
-            if ($rowTaName !== null) {
+            if ($statusSiswa === 'Aktif' && $formYearIsExplicit) {
+                $rowTa = $ta;
+            } elseif ($rowTaName !== null) {
                 $rowTa = $ta !== null && $ta->nama === $rowTaName
                     ? $ta
                     : SekolahTahunAjaran::firstOrCreate(
@@ -1755,6 +1757,7 @@ class ImportBatchController extends Controller
                         $bulan = $bulanIndo[mb_strtolower($m[2], 'UTF-8')] ?? null;
                         if ($bulan !== null) {
                             $hari = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+
                             return \Carbon\Carbon::createFromFormat('!Y-m-d', "{$m[3]}-{$bulan}-{$hari}");
                         }
                     }

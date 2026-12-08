@@ -480,6 +480,67 @@ class DataSiswaBulkActionsTest extends TestCase
             ->assertSee('Lampiran Berkas');
     }
 
+    public function test_student_form_warns_about_unsaved_changes_and_preserves_pdf_filters(): void
+    {
+        $admin = $this->createAccount('admin');
+        $studentId = $this->createStudent('Siswa Form', 2, 1);
+
+        $this->actingAs($admin)
+            ->get(route('admin.data-siswa', [
+                'tahun_ajaran' => 2,
+                'kelas' => 'X-1',
+                'q' => 'Siswa',
+                'st' => 'Aktif',
+                'panel' => 'form',
+                'mode' => 'edit',
+                'siswa' => $studentId,
+            ]))
+            ->assertOk()
+            ->assertSee('Ada perubahan belum disimpan.')
+            ->assertSee('id="btn-save-and-print"', false)
+            ->assertSee('beforeunload')
+            ->assertSee('name="_print_target_kelas" value="X-1"', false)
+            ->assertSee('name="_print_target_ta" value="2"', false)
+            ->assertSee('name="_print_q" value="Siswa"', false)
+            ->assertSee('name="_print_st" value="Aktif"', false);
+    }
+
+    public function test_student_can_be_saved_then_redirected_to_filtered_pdf(): void
+    {
+        $admin = $this->createAccount('admin');
+        $studentId = $this->createStudent('Siswa Sebelum Edit', 2, 1);
+        $pdfFilters = [
+            'target_kelas' => 'X-1',
+            'target_ta' => '2',
+            'q' => 'Siswa',
+            'st' => 'Aktif',
+            'ids' => (string) $studentId,
+        ];
+
+        $response = $this->actingAs($admin)->put(route('admin.data-siswa.update', $studentId), [
+            '_form_panel' => '1',
+            '_form_mode' => 'edit',
+            '_form_siswa' => $studentId,
+            'simpan_lalu_cetak' => '1',
+            '_print_target_kelas' => $pdfFilters['target_kelas'],
+            '_print_target_ta' => $pdfFilters['target_ta'],
+            '_print_q' => $pdfFilters['q'],
+            '_print_st' => $pdfFilters['st'],
+            '_print_ids' => $pdfFilters['ids'],
+            'nama_lengkap' => 'Siswa Setelah Edit',
+            'nisn' => '1000000021',
+            'kelas' => 'X-1',
+            'tahun_ajaran' => '2026/2027',
+            'status' => 'Aktif',
+        ]);
+
+        $response->assertRedirect(route('admin.pdf.batch', $pdfFilters));
+        $this->assertDatabaseHas('siswa_biodata', [
+            'id' => $studentId,
+            'nama_lengkap' => 'Siswa Setelah Edit',
+        ]);
+    }
+
     public function test_legacy_form_routes_redirect_to_data_siswa_panel(): void
     {
         $admin = $this->createAccount('admin');

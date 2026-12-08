@@ -152,6 +152,9 @@ class FormPendataanController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate($this->validationRules());
+        $printFilters = $request->boolean('simpan_lalu_cetak')
+            ? $this->validatedPrintFilters($request)
+            : null;
         $tahunAjaran = SekolahTahunAjaran::firstOrCreate(
             ['nama' => $data['tahun_ajaran']],
             ['sedang_berjalan' => false]
@@ -208,6 +211,12 @@ class FormPendataanController extends Controller
 
         $routeName = auth()->user()?->peran === 'guru' ? 'guru.data-siswa' : 'admin.data-siswa';
 
+        if ($printFilters !== null) {
+            return redirect()
+                ->route('admin.pdf.batch', $printFilters)
+                ->with('success', 'Data siswa berhasil disimpan. PDF dibuat sesuai filter Data Siswa.');
+        }
+
         return redirect()
             ->route($routeName, [
                 'kelas' => $kelas->nama,
@@ -224,6 +233,9 @@ class FormPendataanController extends Controller
 
         $siswa = SiswaBiodata::findOrFail($id);
         $data = $request->validate($this->validationRules($siswa->id));
+        $printFilters = $request->boolean('simpan_lalu_cetak')
+            ? $this->validatedPrintFilters($request)
+            : null;
         $tahunAjaran = SekolahTahunAjaran::firstOrCreate(
             ['nama' => $data['tahun_ajaran']],
             ['sedang_berjalan' => false]
@@ -277,6 +289,12 @@ class FormPendataanController extends Controller
         }
 
         $this->deleteStoredFiles($replacedFilePaths);
+
+        if ($printFilters !== null) {
+            return redirect()
+                ->route('admin.pdf.batch', $printFilters)
+                ->with('success', 'Perubahan biodata siswa berhasil disimpan. PDF dibuat sesuai filter Data Siswa.');
+        }
 
         return redirect()
             ->route('admin.data-siswa', [
@@ -407,6 +425,28 @@ class FormPendataanController extends Controller
             'page' => $page,
         ], static fn ($value): bool => $value !== null && $value !== ''))
             ->with('success', "Biodata lengkap {$siswa->nama_lengkap} berhasil diperbarui.");
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validatedPrintFilters(Request $request): array
+    {
+        $filters = $request->validate([
+            '_print_target_kelas' => ['nullable', 'string', 'max:100'],
+            '_print_target_ta' => ['nullable', 'string', 'max:30'],
+            '_print_q' => ['nullable', 'string', 'max:150'],
+            '_print_st' => ['nullable', Rule::in(['Aktif', 'Lulus', 'Pindah keluar'])],
+            '_print_ids' => ['nullable', 'string', 'max:50000'],
+        ]);
+
+        return array_filter([
+            'target_kelas' => $filters['_print_target_kelas'] ?? null,
+            'target_ta' => $filters['_print_target_ta'] ?? null,
+            'q' => $filters['_print_q'] ?? null,
+            'st' => $filters['_print_st'] ?? null,
+            'ids' => $filters['_print_ids'] ?? null,
+        ], static fn (?string $value): bool => $value !== null && $value !== '');
     }
 
     /**
