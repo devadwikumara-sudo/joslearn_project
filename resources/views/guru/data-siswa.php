@@ -147,7 +147,7 @@
     </form>
 
     @if($siswa->hasPages())
-        <div style="margin-top:14px">{{ $siswa->links() }}</div>
+        <div style="margin-top:14px">{{ $siswa->links('admin.pagination.numbered') }}</div>
     @endif
 </div>
 

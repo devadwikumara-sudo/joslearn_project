@@ -311,7 +311,7 @@
 
     @if($siswaList && $siswaList->hasPages())
     <div style="margin-top:14px">
-        {{ $siswaList->links() }}
+        {{ $siswaList->links('admin.pagination.numbered') }}
     </div>
     @endif
 </div>
