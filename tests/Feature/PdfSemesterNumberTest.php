@@ -269,12 +269,12 @@ class PdfSemesterNumberTest extends TestCase
             'optNaik' => true,
         ])->render();
 
-        $this->assertStringContainsString('X : Tidak diajarkan pada semester tersebut', $html);
+        $this->assertStringContainsString('Keterangan: X: Tidak diajarkan pada semester tersebut', $html);
         $this->assertStringContainsString('Peserta Didik ditetapkan :', $html);
         $this->assertStringNotContainsString('LULUS / TIDAK LULUS', $html);
     }
 
-    public function test_report_labels_each_grade_and_term_with_its_global_semester_number(): void
+    public function test_report_always_renders_both_terms_with_global_semester_numbers(): void
     {
         $siswa = new SiswaBiodata([
             'nama_lengkap' => 'Siswa Enam Semester',
@@ -333,8 +333,10 @@ class PdfSemesterNumberTest extends TestCase
             $globalSemesterNumber = Semester::nomor($grade, $term);
             $this->assertSame($globalSemesterNumber, $semesterNumber);
             $this->assertStringContainsString('Semester '.$globalSemesterNumber, $html);
-            $this->assertStringContainsString($term === 'Ganjil' ? '81' : '92', $html);
-            $this->assertStringNotContainsString($term === 'Ganjil' ? '>92<' : '>81<', $html);
+            $this->assertStringContainsString('Semester '.Semester::nomor($grade, 'Ganjil'), $html);
+            $this->assertStringContainsString('Semester '.Semester::nomor($grade, 'Genap'), $html);
+            $this->assertStringContainsString('>81<', $html);
+            $this->assertStringContainsString('>92<', $html);
         }
     }
 }

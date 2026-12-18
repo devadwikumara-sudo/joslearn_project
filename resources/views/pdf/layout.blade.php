@@ -1055,8 +1055,10 @@
             padding: 18pt 32pt 20pt 44pt;
             font-size: 11px;
             line-height: 1.25;
+            overflow: visible;
         }
-        .capaian tr { page-break-inside: avoid; }
+        .capaian .lt thead { display: table-header-group; }
+        .capaian .lt tr { break-inside: avoid; page-break-inside: avoid; }
         .capaian::before,
         .capaian::after {
             display: none;
@@ -1407,55 +1409,8 @@
                 </div>
             </fieldset>
 
-            <fieldset class="pdf-option-group pdf-slot-picker">
-                <legend>Slot akademik</legend>
-                <div class="pdf-slot-list">
-                    @foreach(['X', 'XI', 'XII'] as $tingkat)
-                        <label class="pdf-slot-pill"><input type="checkbox" name="slots[]" value="{{ $tingkat }}" {{ in_array($tingkat, $selectedSlotGrades ?? ['X', 'XI', 'XII'], true) ? 'checked' : '' }} onchange="this.form.submit()"> {{ $tingkat }}</label>
-                    @endforeach
-                </div>
-                <button type="button" class="btn-pdf outline" style="padding:3px 8px;font-size:10.5px" onclick="setSlots(true)">Pilih semua</button>
-                <button type="button" class="btn-pdf outline" style="padding:3px 8px;font-size:10.5px" onclick="setSlots(false)">Kosongkan</button>
-                <label><input type="checkbox" name="hide_empty" value="1" {{ !empty($hideEmptySlots) ? 'checked' : '' }} onchange="this.form.submit()"> Sembunyikan slot kosong</label>
-            </fieldset>
-
-            <div class="pdf-filter-controls" aria-label="Filter isi dokumen">
-                <label class="pdf-filter-control">Semester:
-                    <select name="sem" class="pdf-select-dark" style="padding:3px 8px;" onchange="submitLegacyFilters()">
-                        <option value="Semua" {{ ($filterSem ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
-                        <option value="1" {{ ($filterSem ?? '') === '1' ? 'selected' : '' }}>Semester 1 · X Ganjil</option>
-                        <option value="2" {{ ($filterSem ?? '') === '2' ? 'selected' : '' }}>Semester 2 · X Genap</option>
-                        <option value="3" {{ ($filterSem ?? '') === '3' ? 'selected' : '' }}>Semester 3 · XI Ganjil</option>
-                        <option value="4" {{ ($filterSem ?? '') === '4' ? 'selected' : '' }}>Semester 4 · XI Genap</option>
-                        <option value="5" {{ ($filterSem ?? '') === '5' ? 'selected' : '' }}>Semester 5 · XII Ganjil</option>
-                        <option value="6" {{ ($filterSem ?? '') === '6' ? 'selected' : '' }}>Semester 6 · XII Genap</option>
-                        <option value="Ganjil" {{ ($filterSem ?? '') === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
-                        <option value="Genap" {{ ($filterSem ?? '') === 'Genap' ? 'selected' : '' }}>Genap</option>
-                    </select>
-                </label>
-
-                <label class="pdf-filter-control">Kelas:
-                    <select name="kelas_filter" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
-                        <option value="Semua" {{ ($filterKelas ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua kelas</option>
-                        @foreach($filterKelasList ?? [] as $className)
-                            <option value="{{ $className }}" {{ ($filterKelas ?? '') === $className ? 'selected' : '' }}>{{ $className }}</option>
-                        @endforeach
-                    </select>
-                </label>
-
-                <label class="pdf-filter-control">Tahun Ajaran:
-                    <select name="ta" class="pdf-select-dark" style="padding:3px 8px;" onchange="this.form.submit()">
-                        <option value="Semua" {{ ($filterTa ?? 'Semua') === 'Semua' ? 'selected' : '' }}>Semua</option>
-                        @foreach($taList ?? [] as $t)
-                            <option value="{{ $t }}" {{ ($filterTa ?? '') === $t ? 'selected' : '' }}>{{ $t }}</option>
-                        @endforeach
-                    </select>
-                </label>
-            </div>
-
             <input type="hidden" name="paper" id="form-paper" value="{{ $paper ?? 'F4' }}">
             <input type="hidden" name="filter_applied" value="1">
-            <input type="hidden" name="slots_present" value="1">
             @if(request()->has('kelas'))
                 <input type="hidden" name="kelas" value="{{ request('kelas') }}">
             @endif
@@ -1521,9 +1476,6 @@ function applyPreset(v) {
         keys.forEach(k => {
             if (f[k]) f[k].checked = true;
         });
-        if (f.sem) f.sem.value = 'Semua';
-        if (f.ta) f.ta.value = 'Semua';
-        setSlots(true, false);
     } else {
         keys.forEach(k => {
             if (f[k]) f[k].checked = (k === v);
@@ -1532,21 +1484,6 @@ function applyPreset(v) {
     f.submit();
 }
 
-function setSlots(selected, submit = true) {
-    document.querySelectorAll('#filter-form input[name="slots[]"]').forEach((slot) => {
-        slot.checked = selected;
-    });
-    if (submit) document.getElementById('filter-form').submit();
-}
-
-function submitLegacyFilters() {
-    const form = document.getElementById('filter-form');
-    form.querySelector('input[name="slots_present"]').disabled = true;
-    form.querySelectorAll('input[name="slots[]"]').forEach((slot) => {
-        slot.disabled = true;
-    });
-    form.submit();
-}
 </script>
 
 </body>

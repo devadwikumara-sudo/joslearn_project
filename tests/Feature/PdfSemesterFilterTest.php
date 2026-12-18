@@ -324,7 +324,7 @@ class PdfSemesterFilterTest extends TestCase
         $this->assertLessThan(5 * 1024 * 1024, strlen($content));
     }
 
-    public function test_pdf_semester_six_filter_renders_only_the_matching_grade_history(): void
+    public function test_pdf_ignores_legacy_period_filters_and_renders_all_grade_histories(): void
     {
         $response = $this->withoutMiddleware()->get(route('admin.data-siswa.pdf', [
             'id' => 1,
@@ -339,12 +339,15 @@ class PdfSemesterFilterTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Semester 6')
+            ->assertSee('Semester 1')
+            ->assertSee('Semester 3')
             ->assertSee('>96</td>', false)
-            ->assertDontSee('>81</td>', false)
-            ->assertDontSee('>88</td>', false);
+            ->assertSee('>81</td>', false)
+            ->assertSee('>88</td>', false);
+        $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $response->getContent()));
     }
 
-    public function test_pdf_renders_selected_grade_slots_and_defaults_to_all_three_grades(): void
+    public function test_pdf_always_renders_all_grade_slots_without_slot_controls(): void
     {
         $selectedResponse = $this->withoutMiddleware()->get(route('admin.data-siswa.pdf', [
             'id' => 1,
@@ -358,21 +361,22 @@ class PdfSemesterFilterTest extends TestCase
         ]));
 
         $selectedResponse->assertOk()
-            ->assertSee('value="X" checked', false)
-            ->assertSee('value="XII" checked', false)
-            ->assertDontSee('value="XI" checked', false)
+            ->assertDontSee('name="slots[]"', false)
+            ->assertDontSee('name="sem"', false)
+            ->assertDontSee('name="ta"', false)
             ->assertSee('>81</td>', false)
             ->assertSee('>82</td>', false)
+            ->assertSee('>88</td>', false)
+            ->assertSee('>89</td>', false)
             ->assertSee('>94</td>', false)
-            ->assertSee('>96</td>', false)
-            ->assertDontSee('>88</td>', false)
-            ->assertDontSee('>89</td>', false);
+            ->assertSee('>96</td>', false);
+        $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $selectedResponse->getContent()));
 
         $allSlotsResponse = $this->get(route('admin.data-siswa.pdf', 1));
-        $allSlotsResponse->assertOk();
-        foreach (['X', 'XI', 'XII'] as $grade) {
-            $allSlotsResponse->assertSee('value="'.$grade.'" checked', false);
-        }
+        $allSlotsResponse->assertOk()
+            ->assertSee('>81</td>', false)
+            ->assertSee('>88</td>', false)
+            ->assertSee('>96</td>', false);
     }
 
     public function test_batch_pdf_accepts_multiple_students_and_whole_class_or_all_students(): void
@@ -410,7 +414,7 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('Siswa Aktif Cetak');
     }
 
-    public function test_batch_pdf_explains_empty_student_and_history_filters(): void
+    public function test_batch_pdf_explains_empty_selection_and_ignores_legacy_report_year_filter(): void
     {
         $emptySelection = $this->withoutMiddleware()->get(route('admin.pdf.batch'));
 
@@ -429,8 +433,9 @@ class PdfSemesterFilterTest extends TestCase
         ]));
 
         $noMatchingHistory->assertOk()
-            ->assertSee('Tidak ada riwayat kelas yang cocok dengan filter')
-            ->assertSee('tahun ajaran, kelas, serta semester sudah sesuai');
+            ->assertSee('Semester 1')
+            ->assertSee('Semester 6');
+        $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $noMatchingHistory->getContent()));
     }
 
     public function test_teacher_cannot_print_a_student_outside_the_visible_active_scope(): void
@@ -487,9 +492,9 @@ class PdfSemesterFilterTest extends TestCase
         $response = $this->renderCapaianPdf();
 
         $response->assertOk()
-            ->assertSee('X : Tidak diajarkan pada semester tersebut');
+            ->assertSee('Keterangan: X: Tidak diajarkan pada semester tersebut');
         $this->assertSame(['X', 'XI', 'XII-1'], $this->reportClasses((string) $response->getContent()));
-        $this->assertSame(2, substr_count((string) $response->getContent(), 'Belum ada data'));
+        $this->assertSame(4, substr_count((string) $response->getContent(), 'Belum ada data'));
     }
 
     public function test_pdf_orders_x_placeholder_and_xii_history_when_xi_is_missing(): void
@@ -499,7 +504,7 @@ class PdfSemesterFilterTest extends TestCase
         $response = $this->renderCapaianPdf();
 
         $response->assertOk()
-            ->assertSee('X : Tidak diajarkan pada semester tersebut')
+            ->assertSee('Keterangan: X: Tidak diajarkan pada semester tersebut')
             ->assertSee('Belum ada data');
         $this->assertSame(['X-1', 'XI', 'XII-1'], $this->reportClasses((string) $response->getContent()));
     }
@@ -516,24 +521,25 @@ class PdfSemesterFilterTest extends TestCase
         $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $response->getContent()));
     }
 
-    public function test_hide_empty_pdf_removes_placeholders_and_keeps_nonempty_history(): void
+    public function test_web_pdf_keeps_all_grade_placeholders_even_with_legacy_hide_empty_filter(): void
     {
         DB::table('siswa_riwayat_kelas')->whereIn('id', [1, 2])->delete();
 
         $response = $this->renderCapaianPdf(['hide_empty' => 1]);
 
         $response->assertOk()
-            ->assertDontSee('Belum ada data');
-        $this->assertSame(['XII-1'], $this->reportClasses((string) $response->getContent()));
+            ->assertSee('Belum ada data');
+        $this->assertSame(['X', 'XI', 'XII-1'], $this->reportClasses((string) $response->getContent()));
     }
 
-    public function test_specific_school_year_filter_does_not_add_grade_placeholders(): void
+    public function test_web_pdf_always_includes_all_school_year_histories(): void
     {
         $response = $this->renderCapaianPdf(['ta' => '2024/2025']);
 
         $response->assertOk()
-            ->assertDontSee('Belum ada data');
-        $this->assertSame(['XI-1'], $this->reportClasses((string) $response->getContent()));
+            ->assertSee('Semester 1')
+            ->assertSee('Semester 6');
+        $this->assertSame(['X-1', 'XI-1', 'XII-1'], $this->reportClasses((string) $response->getContent()));
     }
 
     public function test_pdf_embeds_the_photo_in_both_entry_slots_for_f4_and_a4(): void
@@ -680,7 +686,9 @@ class PdfSemesterFilterTest extends TestCase
 
         $hiddenEmptySlots->assertOk()
             ->assertSee('I. BUKU INDUK REGISTER PESERTA DIDIK')
-            ->assertDontSee('II. LAPORAN HASIL CAPAIAN PEMBELAJARAN');
+            ->assertSee('II. LAPORAN HASIL CAPAIAN PEMBELAJARAN')
+            ->assertSee('Semester 1')
+            ->assertSee('Semester 6');
     }
 
     private function createActiveStudent(): int
@@ -739,7 +747,7 @@ class PdfSemesterFilterTest extends TestCase
             ->assertDontSee('19670815 199412 1 003');
     }
 
-    public function test_pdf_semester_number_and_term_filters_render_only_the_matching_scores(): void
+    public function test_pdf_always_renders_all_semester_scores_despite_legacy_period_parameters(): void
     {
         $semesterScores = [1 => 81, 2 => 82, 3 => 88, 4 => 89, 5 => 94, 6 => 96];
 
@@ -755,12 +763,9 @@ class PdfSemesterFilterTest extends TestCase
             ]));
 
             $response->assertOk()
-                ->assertSee('value="'.$semester.'" selected', false)
-                ->assertSee('>'.$score.'</td>', false);
-            foreach ($semesterScores as $otherSemester => $otherScore) {
-                if ($otherSemester !== $semester) {
-                    $response->assertDontSee('>'.$otherScore.'</td>', false);
-                }
+                ->assertDontSee('name="sem"', false);
+            foreach ($semesterScores as $allScore) {
+                $response->assertSee('>'.$allScore.'</td>', false);
             }
         }
 
@@ -778,9 +783,9 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('>81</td>', false)
             ->assertSee('>88</td>', false)
             ->assertSee('>94</td>', false)
-            ->assertDontSee('>82</td>', false)
-            ->assertDontSee('>89</td>', false)
-            ->assertDontSee('>96</td>', false);
+            ->assertSee('>82</td>', false)
+            ->assertSee('>89</td>', false)
+            ->assertSee('>96</td>', false);
 
         $genapResponse = $this->get(route('admin.data-siswa.pdf', [
             'id' => 1,
@@ -796,9 +801,9 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('>82</td>', false)
             ->assertSee('>89</td>', false)
             ->assertSee('>96</td>', false)
-            ->assertDontSee('>81</td>', false)
-            ->assertDontSee('>88</td>', false)
-            ->assertDontSee('>94</td>', false);
+            ->assertSee('>81</td>', false)
+            ->assertSee('>88</td>', false)
+            ->assertSee('>94</td>', false);
     }
 
     public function test_pdf_uses_each_grade_curriculum_and_saved_promotion_and_homeroom_data(): void
@@ -902,28 +907,27 @@ class PdfSemesterFilterTest extends TestCase
                 'Kelas X-4',
                 'I. Mata Pelajaran Wajib',
                 'Matematika',
-                '81',
-                '82',
                 'Sains Kelas X',
-                'X',
-                '72',
-                '81,00',
-                '77,00',
                 'Kelas XI-5',
                 'I. Mata Pelajaran Wajib',
-                '88',
-                '89',
                 'Fisika Kelas XI',
-                '86',
-                '90',
                 'Kelas XII-1',
                 'I. Mata Pelajaran Wajib',
-                '93',
-                '96',
                 'Biologi Kelas XII',
-                '94',
-                '98',
             ])
+            ->assertSee('>81</td>', false)
+            ->assertSee('>82</td>', false)
+            ->assertSee('>88</td>', false)
+            ->assertSee('>89</td>', false)
+            ->assertSee('>93</td>', false)
+            ->assertSee('>96</td>', false)
+            ->assertSee('>72</td>', false)
+            ->assertSee('>86</td>', false)
+            ->assertSee('>90</td>', false)
+            ->assertSee('>94</td>', false)
+            ->assertSee('>98</td>', false)
+            ->assertSee('81,00')
+            ->assertSee('77,00')
             ->assertSee('X-4 ke XI-5')
             ->assertSee('XI-5 ke XII-1')
             ->assertSee('Wali X Tersimpan')

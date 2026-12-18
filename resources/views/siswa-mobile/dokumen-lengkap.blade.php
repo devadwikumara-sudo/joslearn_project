@@ -232,7 +232,7 @@
         .reg-catatan-lines { margin-top:6pt; }
         .reg-catatan-line { border-bottom:0.75pt solid #111111; height:15pt; line-height:15pt; font-size:9.3pt; }
 
-        .capaian { font-family:'DejaVu Sans',sans-serif; color:#111111; border-top:0; padding:18pt 32pt 20pt 44pt; font-size:11px; line-height:1.25; }
+        .capaian { font-family:'DejaVu Sans',sans-serif; color:#111111; border-top:0; padding:18pt 32pt 20pt 44pt; font-size:11px; line-height:1.25; overflow:visible; }
         .capaian-title { text-align:left; padding-left:0; font-size:12.2pt; font-weight:bold; line-height:1.38; margin-bottom:12pt; }
         .capaian-title span { display:block; margin-top:2pt; padding-left:18pt; font-size:12.2pt; }
         .capaian-fh { background:#ffffff; color:#111111; border:0; padding:5pt 0 3pt; margin:9pt 0 4pt; font-size:9.8pt; font-weight:bold; }
@@ -243,6 +243,7 @@
         .capaian .fr .c { width:8pt; }
         .capaian .fr .v { width:auto; border:0; font-weight:normal; color:#111111; }
         .capaian .lt { border:0.75pt solid #8db4e2; border-collapse:collapse; border-radius:0; font-size:11px; margin:4pt 0; width:100%; }
+        .capaian .lt thead { display:table-header-group; }
         .capaian .lt.lt-blue-head { width:100%; }
         .capaian .lt th, .capaian .lt td { border:0.75pt solid #8db4e2; color:#111111; padding:2px 4px; text-align:center; }
         .capaian tr { page-break-inside:avoid; }

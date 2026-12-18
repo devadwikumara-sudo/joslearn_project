@@ -35,6 +35,24 @@
     .academic-report-table th{background:#f8fafc}
     .academic-report-table .gh td,.academic-report-table .summary-row td{background:#e2e8f0;font-weight:700}
     .academic-report-table td:nth-child(2){text-align:left}
+    .academic-report-preview{padding:0;border:0;color:#111827;font-size:12px;line-height:1.35}
+    .academic-report-preview .capaian-title{margin:0 0 12px;font-size:14px;font-weight:800;line-height:1.4}
+    .academic-report-preview .capaian-title span{display:block;margin-top:2px}
+    .academic-report-preview .capaian-fh{margin:10px 0 4px;padding:4px 0;color:#111827;font-size:12px;font-weight:800}
+    .academic-report-preview .fr{display:grid;grid-template-columns:16px 140px 10px 1fr;padding:2px 0}
+    .academic-report-preview .lt{width:100%;margin:4px 0;border-collapse:collapse;font-size:12px}
+    .academic-report-preview .lt th,.academic-report-preview .lt td{padding:4px 6px;border:1px solid #cbd5e1;text-align:center}
+    .academic-report-preview .lt th{background:#f8fafc}
+    .academic-report-preview .lt td.l{text-align:left}
+    .academic-report-preview .lt .gh td,.academic-report-preview .lt .summary-row td{background:#e2e8f0;font-weight:700}
+    .academic-report-preview .capaian-ket{margin-top:4px;font-size:11px}
+    .academic-report-preview .kenaikan-table{width:100%;border-collapse:collapse}
+    .academic-report-preview .kenaikan-table td{padding:5px;border:1px solid #cbd5e1}
+    .academic-report-preview .kenaikan-table .kl{width:48%}
+    .academic-report-preview .ttd{display:flex;justify-content:space-between;margin-top:16px}
+    .academic-report-preview .ttd-left,.academic-report-preview .ttd-right{min-width:42%;text-align:center}
+    .academic-report-preview .ttd-title{margin-bottom:36px}
+    .academic-report-preview .ttd-name{font-weight:700;text-decoration:underline}
     .academic-report-missing-cell,.academic-record-section .nilai-belum-diinput{display:inline-block;padding:2px 4px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700}
     .academic-record-section .rapor-incomplete{display:block;color:#92400e;font-size:10px;font-weight:700}
     .academic-elective-form{display:grid;gap:10px;padding:12px;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb}

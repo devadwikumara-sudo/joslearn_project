@@ -286,12 +286,6 @@ class PdfCetakController extends Controller
             }
         }
 
-        // 2. Daftar Tahun Ajaran
-        $taList = SekolahTahunAjaran::pluck('nama')->toArray();
-        if (empty($taList)) {
-            $taList = ['2023/2024', '2024/2025', '2025/2026'];
-        }
-
         // 3. Parsing Pilihan Konten (Default: Semua aktif jika pertama buka)
         $hasQueryParams = $request->has('filter_applied') || $request->has('bio') || $request->has('nilai') || $request->has('hadir') || $request->has('ekskul') || $request->has('naik');
 
@@ -301,27 +295,24 @@ class PdfCetakController extends Controller
         $optEkskul = $hasQueryParams ? $request->boolean('ekskul') : true;
         $optNaik = $hasQueryParams ? $request->boolean('naik') : true;
 
-        $filterSem = (string) $request->input('sem', 'Semua');
+        $filterSem = $embedPhotos ? 'Semua' : (string) $request->input('sem', 'Semua');
         if (! in_array($filterSem, ['Semua', 'Ganjil', 'Genap', '1', '2', '3', '4', '5', '6'], true)) {
             $filterSem = 'Semua';
         }
         $filterSemNumber = ctype_digit($filterSem) ? (int) $filterSem : null;
         $reportFilterSem = $filterSemNumber === null ? $filterSem : Semester::jenisDariNomor($filterSemNumber);
-        $filterTa = $request->input('ta', 'Semua');
-        $filterKelas = (string) $request->input('kelas_filter', 'Semua');
-        $filterKelasList = SekolahKelas::orderBy('nama')->pluck('nama')->toArray();
+        $filterTa = $embedPhotos ? 'Semua' : $request->input('ta', 'Semua');
+        $filterKelas = $embedPhotos ? 'Semua' : (string) $request->input('kelas_filter', 'Semua');
         $paper = $request->input('paper', 'F4');
-        $selectedSlots = $this->selectedSlots($request, $filterSem, $filterKelas);
-        $selectedSlotGrades = array_values(array_unique(array_map(
-            static fn (string $slot): string => self::SLOT_OPTIONS[$slot]['tingkat'],
-            $selectedSlots
-        )));
+        $selectedSlots = $embedPhotos
+            ? array_keys(self::SLOT_OPTIONS)
+            : $this->selectedSlots($request, $filterSem, $filterKelas);
         $slotTermsByGrade = [];
         foreach ($selectedSlots as $slot) {
             $option = self::SLOT_OPTIONS[$slot];
             $slotTermsByGrade[$option['tingkat']][] = $option['jenis'];
         }
-        $hideEmptySlots = $request->boolean('hide_empty');
+        $hideEmptySlots = ! $embedPhotos && $request->boolean('hide_empty');
 
         // 5. Query Siswa & Bangun Data Lengkap
         $siswaCollection = SiswaBiodata::whereIn('id', $siswaIds)
@@ -349,7 +340,7 @@ class PdfCetakController extends Controller
                 });
             }
             $allowedTa = $request->input('allowed_ta');
-            if (is_array($allowedTa)) {
+            if (! $embedPhotos && is_array($allowedTa)) {
                 $riwayatSorted = $riwayatSorted->filter(function ($r) use ($allowedTa) {
                     return in_array($r->tahunAjaran?->nama, $allowedTa, true);
                 });
@@ -406,7 +397,7 @@ class PdfCetakController extends Controller
                     $nilaiMap,
                     $hadirRows,
                     $ekskulRows,
-                    $optNaik && filled($rk->keputusan_kenaikan)
+                    filled($rk->keputusan_kenaikan)
                 );
                 $reportTerms = $hideEmptySlots
                     ? array_values(array_diff($selectedTerms, $emptySemesters))
@@ -573,7 +564,6 @@ class PdfCetakController extends Controller
         return view('pdf.dokumen', compact(
             'sekolah',
             'kktp',
-            'taList',
             'optBio',
             'optNilai',
             'optHadir',
@@ -584,9 +574,7 @@ class PdfCetakController extends Controller
             'filterSemNumber',
             'filterTa',
             'filterKelas',
-            'filterKelasList',
             'selectedSlots',
-            'selectedSlotGrades',
             'hideEmptySlots',
             'paper',
             'subTitle',

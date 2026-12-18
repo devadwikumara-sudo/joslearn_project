@@ -51,6 +51,7 @@ class RaporService
                     'izin' => 0,
                     'alpa' => 0,
                 ],
+                'kehadiran_tersedia' => false,
                 'kokurikuler' => null,
                 'ekskul' => [],
                 'rata_rata' => null,
@@ -68,30 +69,26 @@ class RaporService
             'tahun_ajaran' => $riwayat->tahunAjaran?->nama,
         ];
 
-        if ($fase === null || ! $riwayat->exists) {
+        if ($fase === null) {
             return $this->hasil($identity, $groups, $semesterData, []);
         }
 
-        $assignments = DB::table('siswa_mapel as enrollment')
-            ->join('mapel_fase as phase_subject', function ($join) use ($fase): void {
-                $join->on('phase_subject.mapel_id', '=', 'enrollment.mapel_id')
-                    ->where('phase_subject.fase', '=', $fase);
+        $assignments = DB::table('mapel_fase as phase_subject')
+            ->join('sekolah_mapel as subject', 'subject.id', '=', 'phase_subject.mapel_id')
+            ->leftJoin('siswa_mapel as enrollment', function ($join) use ($siswa, $riwayat): void {
+                $join->on('enrollment.mapel_id', '=', 'phase_subject.mapel_id')
+                    ->where('enrollment.siswa_id', '=', $siswa->id)
+                    ->where('enrollment.tahun_ajaran_id', '=', $riwayat->tahun_ajaran_id);
             })
-            ->join('sekolah_mapel as subject', 'subject.id', '=', 'enrollment.mapel_id')
-            ->where(function ($query): void {
-                $query->where('phase_subject.kategori', '!=', 'pilihan')
-                    ->orWhere('enrollment.diampu_ganjil', true)
-                    ->orWhere('enrollment.diampu_genap', true);
-            })
-            ->where('enrollment.siswa_id', $siswa->id)
-            ->where('enrollment.tahun_ajaran_id', $riwayat->tahun_ajaran_id)
+            ->where('phase_subject.fase', $fase)
             ->get([
-                'enrollment.mapel_id',
-                'enrollment.diampu_ganjil',
-                'enrollment.diampu_genap',
+                'phase_subject.mapel_id',
                 'phase_subject.kategori',
                 'phase_subject.urutan',
                 'phase_subject.kktp',
+                'enrollment.mapel_id as enrollment_mapel_id',
+                'enrollment.diampu_ganjil',
+                'enrollment.diampu_genap',
                 'subject.kode',
                 'subject.nama',
             ]);
@@ -108,7 +105,7 @@ class RaporService
         $assignments = $assignments->sort(static function (object $left, object $right): int {
             $categoryOrder = array_flip(array_keys(self::KATEGORI));
 
-            return ($categoryOrder[$left->kategori] <=> $categoryOrder[$right->kategori])
+            return (($categoryOrder[$left->kategori] ?? PHP_INT_MAX) <=> ($categoryOrder[$right->kategori] ?? PHP_INT_MAX))
                 ?: ((int) $left->urutan <=> (int) $right->urutan)
                 ?: strnatcasecmp($left->nama, $right->nama);
         });
@@ -117,7 +114,10 @@ class RaporService
             $cells = [];
             foreach ($semesterList as $semester) {
                 $score = $scores->get($assignment->mapel_id.':'.$semester);
-                $isTaught = (bool) $assignment->{'diampu_'.strtolower($semester)};
+                $hasEnrollment = $assignment->enrollment_mapel_id !== null;
+                $isTaught = $hasEnrollment
+                    ? (bool) $assignment->{'diampu_'.strtolower($semester)}
+                    : $assignment->kategori !== 'pilihan';
                 $cell = match (true) {
                     ! $isTaught => ['status' => 'tidak_diampu', 'tampilan' => 'X', 'nilai' => null],
                     $score !== null && is_numeric($score->nilai_angka) => [
@@ -125,7 +125,7 @@ class RaporService
                         'tampilan' => rtrim(rtrim(number_format((float) $score->nilai_angka, 2, '.', ''), '0'), '.'),
                         'nilai' => (float) $score->nilai_angka,
                     ],
-                    default => ['status' => 'belum_diinput', 'tampilan' => 'Belum diinput', 'nilai' => null],
+                    default => ['status' => 'belum_diinput', 'tampilan' => '', 'nilai' => null],
                 };
                 $cells[$semester] = $cell;
 
@@ -178,6 +178,7 @@ class RaporService
                 'izin' => (int) $record->izin,
                 'alpa' => (int) $record->alpa,
             ];
+            $semesterData[$semester]['kehadiran_tersedia'] = true;
             $semesterData[$semester]['kokurikuler'] = $record->kokurikuler;
         }
 

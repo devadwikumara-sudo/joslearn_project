@@ -472,7 +472,7 @@ class ApiSiswaAksesTest extends TestCase
             ->assertOk();
     }
 
-    public function test_complete_pdf_omits_the_promotion_decision_until_it_is_recorded(): void
+    public function test_complete_pdf_renders_all_report_sections_without_inventing_a_promotion_decision(): void
     {
         $ownStudentId = $this->createStudent('Siswa Milik Akun', '1234567890');
         $this->createAcademicRecords($ownStudentId, $this->createStudent('Siswa Lain', '1234567891'));
@@ -481,7 +481,10 @@ class ApiSiswaAksesTest extends TestCase
         $this->expectPdf('dokumen-lengkap-1234567890.pdf', function (string $html): void {
             $this->assertStringContainsStringIgnoringCase('Siswa Milik Akun', $html);
             $this->assertStringContainsString('Matematika', $html);
-            $this->assertStringNotContainsString('KENAIKAN KELAS', $html);
+            $this->assertStringContainsString('F. KENAIKAN KELAS', $html);
+            $this->assertStringContainsString('Peserta Didik ditetapkan :', $html);
+            $this->assertStringNotContainsString('<b>NAIK</b>', $html);
+            $this->assertStringNotContainsString('<b>TIDAK NAIK</b>', $html);
         });
 
         $this->withHeader('Authorization', 'Bearer '.$token)

@@ -128,6 +128,9 @@ class RaporServiceTest extends TestCase
         $this->insertSubject(2, 'Informatika', [
             ['fase' => 'E', 'kategori' => 'wajib', 'urutan' => 2],
         ]);
+        $this->insertSubject(4, 'Pendidikan Pancasila', [
+            ['fase' => 'E', 'kategori' => 'wajib', 'urutan' => 3],
+        ]);
         $this->insertSubject(3, 'Muatan Lokal', [
             ['fase' => 'E', 'kategori' => 'mulok', 'urutan' => 1],
         ]);
@@ -153,8 +156,10 @@ class RaporServiceTest extends TestCase
             'III. Muatan Lokal',
         ], array_keys($report['kelompok_mapel']));
         $this->assertSame('X', $this->cell($report, 'Informatika', 'Ganjil')['tampilan']);
-        $this->assertSame('Belum diinput', $this->cell($report, 'Agama', 'Genap')['tampilan']);
-        $this->assertSame(['Agama', 'Muatan Lokal'], $report['daftar_mapel_belum_diinput']);
+        $this->assertSame('', $this->cell($report, 'Agama', 'Genap')['tampilan']);
+        $this->assertSame('belum_diinput', $this->cell($report, 'Pendidikan Pancasila', 'Ganjil')['status']);
+        $this->assertSame('', $this->cell($report, 'Pendidikan Pancasila', 'Ganjil')['tampilan']);
+        $this->assertSame(['Agama', 'Pendidikan Pancasila', 'Muatan Lokal'], $report['daftar_mapel_belum_diinput']);
         $this->assertSame('80,00', $report['semester']['Ganjil']['rata_rata_format']);
         $this->assertSame('70,00', $report['semester']['Genap']['rata_rata_format']);
         $this->assertTrue($report['semester']['Ganjil']['belum_lengkap']);
@@ -189,7 +194,8 @@ class RaporServiceTest extends TestCase
         $xii = $raporService->susun($student, $this->history('XII', 2));
         $this->assertSame(['Fisika'], $this->electives($xi));
         $this->assertSame(['Fisika'], $this->electives($xii));
-        $this->assertNotContains('Kimia', $this->allSubjects($xi));
+        $this->assertContains('Kimia', $this->allSubjects($xi));
+        $this->assertSame('X', $this->cell($xi, 'Kimia', 'Ganjil')['tampilan']);
 
         $service->simpanPilihan(1, 2, [12], 'XII');
         $updatedXii = $raporService->susun($student, $this->history('XII', 2));
@@ -197,6 +203,27 @@ class RaporServiceTest extends TestCase
         $this->assertSame(['Fisika'], $this->electives(
             $raporService->susun($student, $this->history('XI', 1))
         ));
+    }
+
+    public function test_unpersisted_grade_placeholder_still_renders_the_phase_subject_catalog(): void
+    {
+        $this->seedBaseRecords();
+        $this->insertSubject(20, 'Matematika', [
+            ['fase' => 'E', 'kategori' => 'wajib', 'urutan' => 1],
+        ]);
+        $history = new SiswaRiwayatKelas;
+        $history->setRelation('kelas', new SekolahKelas([
+            'nama' => 'X-3',
+            'tingkat' => 'X',
+        ]));
+
+        $report = app(RaporService::class)->susun($this->student(), $history);
+
+        $this->assertSame(
+            'Matematika',
+            $report['kelompok_mapel']['I. Mata Pelajaran Wajib'][0]['nama']
+        );
+        $this->assertSame('', $this->cell($report, 'Matematika', 'Ganjil')['tampilan']);
     }
 
     private function seedBaseRecords(): void
@@ -309,6 +336,8 @@ class RaporServiceTest extends TestCase
     private function electives(array $report): array
     {
         return collect($report['kelompok_mapel']['II. Mata Pelajaran Pilihan'])
+            ->filter(static fn (array $subject): bool => collect($subject['semester'])
+                ->contains(static fn (array $cell): bool => $cell['status'] !== 'tidak_diampu'))
             ->pluck('nama')
             ->all();
     }

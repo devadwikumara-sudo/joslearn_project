@@ -45,9 +45,22 @@ class PdfIntrakurikulerOrderTest extends TestCase
                 $this->assertStringContainsString($namaMapel, $html);
             }
 
-            foreach (['80', '85', '88', '90', 'Belum diinput', 'X', '85,75'] as $nilai) {
+            foreach (['80', '85', '88', '90', 'X', '85,75'] as $nilai) {
                 $this->assertStringContainsString($nilai, $html);
                 $this->assertStringContainsString($nilai, $adminHtml);
+            }
+            $this->assertStringNotContainsString('Belum diinput', $html);
+            foreach ([
+                'A. IDENTITAS PESERTA DIDIK',
+                'B. INTRAKURIKULER',
+                'C. KOKURIKULER',
+                'D. EKSTRAKURIKULER',
+                'E. KETIDAKHADIRAN',
+                'F. KENAIKAN KELAS',
+                'Semester 3',
+                'Semester 4',
+            ] as $section) {
+                $this->assertStringContainsString($section, $html);
             }
             preg_match('/<table class="lt lt-intra academic-report-table">.*?<\/table>/s', $html, $pdfTable);
             preg_match('/<table class="lt lt-intra academic-report-table">.*?<\/table>/s', $adminHtml, $adminTable);
@@ -178,7 +191,7 @@ class PdfIntrakurikulerOrderTest extends TestCase
                     $this->mapel(4, 'Pendidikan Pancasila', 88),
                 ],
                 'II. Mata Pelajaran Pilihan' => [
-                    $this->mapel(3, 'Fisika', 90, 'Belum diinput'),
+                    $this->mapel(3, 'Fisika', 90, ''),
                 ],
                 'III. Muatan Lokal' => [
                     $this->mapel(1, 'Bahasa Jawa', 85, 'X'),
@@ -214,7 +227,7 @@ class PdfIntrakurikulerOrderTest extends TestCase
                 ],
                 'Genap' => [
                     'status' => $nilaiGenap === 'X' ? 'tidak_diampu' : 'belum_diinput',
-                    'tampilan' => $nilaiGenap ?? 'Belum diinput',
+                    'tampilan' => $nilaiGenap ?? '',
                 ],
             ],
         ];

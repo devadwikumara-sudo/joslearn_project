@@ -19,13 +19,9 @@
     $isXII = strtoupper($tingkat) === 'XII';
     $nomorSemester = static fn (string $semester): int => \App\Support\Semester::nomor($tingkat, $semester);
     $namaSekolahKelulusan = 'SMA NEGERI 1 REJOSO';
-    $semList = isset($slotSemesters)
-        ? $slotSemesters
-        : (($filterSem && $filterSem !== 'Semua') ? [$filterSem] : ['Ganjil', 'Genap']);
+    $semList = isset($slotSemesters) ? $slotSemesters : ['Ganjil', 'Genap'];
     $semesterData = $rapor['semester'] ?? [];
     $kelompokMapel = $rapor['kelompok_mapel'] ?? [];
-    $jumlahBelumDiinput = (int) ($rapor['jumlah_mapel_belum_diinput'] ?? 0);
-    $daftarBelumDiinput = $rapor['daftar_mapel_belum_diinput'] ?? [];
     $emptySemesters = $emptySemesters ?? [];
     $isEmptySlot = count($semList) > 0 && count(array_intersect($semList, $emptySemesters)) === count($semList);
 @endphp
@@ -40,18 +36,7 @@
     <div class="fr"><span></span><span>Nama Peserta Didik</span><span class="c">:</span><span class="v">{{ $v($identitas['nama'] ?? $siswa->nama_lengkap) }}</span></div>
     <div class="fr"><span></span><span>NIS</span><span class="c">:</span><span class="v">{{ $v($identitas['nis'] ?? $siswa->nomor_induk) }}</span></div>
     <div class="fr"><span></span><span>NISN</span><span class="c">:</span><span class="v">{{ $v($identitas['nisn'] ?? $siswa->nisn) }}</span></div>
-    @foreach($rapor['peringatan'] ?? [] as $warning)
-        <div class="rapor-missing">{{ $warning }}</div>
-    @endforeach
-
-    @if($optNilai)
-        <div class="capaian-fh">B. INTRAKURIKULER</div>
-        @if($jumlahBelumDiinput > 0)
-            <div class="rapor-missing">
-                {{ $jumlahBelumDiinput }} mapel belum memiliki nilai: {{ implode(', ', $daftarBelumDiinput) }}.
-                Silakan hubungi admin sekolah.
-            </div>
-        @endif
+    <div class="capaian-fh">B. INTRAKURIKULER</div>
         <table class="lt lt-intra academic-report-table">
             <thead>
                 <tr>
@@ -81,13 +66,7 @@
                                     @php
                                         $cell = $mapel['semester'][$sm] ?? ['status' => 'tidak_diampu', 'tampilan' => 'X'];
                                     @endphp
-                                    <td>
-                                        @if($cell['status'] === 'belum_diinput')
-                                            <span class="nilai-belum-diinput">Belum diinput</span>
-                                        @else
-                                            {{ $cell['tampilan'] }}
-                                        @endif
-                                    </td>
+                                    <td>{{ $cell['tampilan'] }}</td>
                                 @endforeach
                             </tr>
                         @endforeach
@@ -100,22 +79,15 @@
                         @php
                             $rataRata = $semesterData[$sm]['rata_rata_format'] ?? '-';
                         @endphp
-                        <td>
-                            <b>{{ $rataRata }}</b>
-                            @if(!empty($semesterData[$sm]['belum_lengkap']))
-                                <span class="rapor-incomplete">belum lengkap</span>
-                            @endif
-                        </td>
+                        <td><b>{{ $rataRata }}</b></td>
                     @endforeach
                 </tr>
             </tbody>
         </table>
-        <div class="capaian-ket">X : Tidak diajarkan pada semester tersebut.</div>
-    @endif
+        <div class="capaian-ket">Keterangan: X: Tidak diajarkan pada semester tersebut</div>
 
-    @if($optHadir)
-        <div class="capaian-fh">C. KOKURIKULER</div>
-        <table class="lt kk-table">
+    <div class="capaian-fh">C. KOKURIKULER</div>
+    <table class="lt kk-table">
             <thead>
                 <tr>
                     <th style="width:28px">No</th>
@@ -127,17 +99,15 @@
                 @foreach($semList as $sm)
                     <tr @if($loop->odd) class="alt" @endif>
                         <td class="kk-no">{{ $nomorSemester($sm) }}</td>
-                        <td class="l kk-desc">{{ in_array($sm, $emptySemesters, true) ? '-' : ($semesterData[$sm]['kokurikuler'] ?? 'Terlaksana dengan baik sesuai dengan Projek Penguatan Profil Pelajar Pancasila (P5).') }}</td>
+                        <td class="l kk-desc">{{ $semesterData[$sm]['kokurikuler'] ?? '-' }}</td>
                         <td>Semester {{ $nomorSemester($sm) }}</td>
                     </tr>
                 @endforeach
             </tbody>
-        </table>
-    @endif
+    </table>
 
-    @if($optEkskul)
-        <div class="capaian-fh">D. EKSTRAKURIKULER</div>
-        <table class="lt lt-blue-head">
+    <div class="capaian-fh">D. EKSTRAKURIKULER</div>
+    <table class="lt lt-blue-head">
             <thead>
                 <tr>
                     <th style="width:28px">No</th>
@@ -164,12 +134,10 @@
                     </tr>
                 @endfor
             </tbody>
-        </table>
-    @endif
+    </table>
 
-    @if($optHadir)
-        <div class="capaian-fh">E. KETIDAKHADIRAN</div>
-        <table class="lt lt-blue-head">
+    <div class="capaian-fh">E. KETIDAKHADIRAN</div>
+    <table class="lt lt-blue-head">
             <thead>
                 <tr>
                     <th style="width:28px">No</th>
@@ -185,30 +153,28 @@
                         <td>{{ $loop->iteration }}</td>
                         <td class="l">{{ $label }}</td>
                         @foreach($semList as $sm)
-                            <td>{{ in_array($sm, $emptySemesters, true) ? '-' : (int) ($semesterData[$sm]['kehadiran'][$field] ?? 0).' hari' }}</td>
+                            <td>{{ !empty($semesterData[$sm]['kehadiran_tersedia']) ? (int) ($semesterData[$sm]['kehadiran'][$field] ?? 0).' hari' : '-' }}</td>
                         @endforeach
                     </tr>
                 @endforeach
             </tbody>
-        </table>
-    @endif
+    </table>
 
-    @if($optNaik)
-        @php
-            $keputusan = $riwayatKelas?->keputusan_kenaikan;
-            $pilihanKenaikan = in_array(strtoupper((string) $keputusan), ['LULUS', 'TIDAK LULUS'], true)
-                ? ['LULUS', 'TIDAK LULUS']
-                : ['NAIK', 'TIDAK NAIK'];
-            $kelasTujuan = $kelasTujuanNama ?? '-';
-            $tglKeputusan = $riwayatKelas?->tanggal_keputusan_kenaikan;
-            $namaKepsek = $sekolah->nama_kepala_sekolah ?? '-';
-            $nipKepsek = $sekolah->nip_kepala_sekolah ?? '-';
-            $namaWali = $waliKelasNama ?? '..................................';
-            $nipWali = $waliKelasNip ?? '';
-        @endphp
-        <div class="capaian-fh">F. KENAIKAN KELAS</div>
-        <div class="kenaikan-keputusan"><b>Keputusan :</b></div>
-        <table class="kenaikan-table">
+    @php
+        $keputusan = $riwayatKelas?->keputusan_kenaikan;
+        $pilihanKenaikan = in_array(strtoupper((string) $keputusan), ['LULUS', 'TIDAK LULUS'], true)
+            ? ['LULUS', 'TIDAK LULUS']
+            : ['NAIK', 'TIDAK NAIK'];
+        $kelasTujuan = $kelasTujuanNama ?? '-';
+        $tglKeputusan = $riwayatKelas?->tanggal_keputusan_kenaikan;
+        $namaKepsek = $sekolah->nama_kepala_sekolah ?? '-';
+        $nipKepsek = $sekolah->nip_kepala_sekolah ?? '-';
+        $namaWali = $waliKelasNama ?? '..................................';
+        $nipWali = $waliKelasNip ?? '';
+    @endphp
+    <div class="capaian-fh">F. KENAIKAN KELAS</div>
+    <div class="kenaikan-keputusan"><b>Keputusan :</b></div>
+    <table class="kenaikan-table">
             <tr>
                 <td class="kl">Berdasarkan Hasil Belajar Semester I dan II,</td>
                 <td class="kv">Tahun Ajaran {{ $taNama }}</td>
@@ -238,14 +204,14 @@
                 <td class="kl">Tanggal :</td>
                 <td class="kv"><b>{{ $tgi($tglKeputusan) }}</b></td>
             </tr>
-        </table>
-        <div class="ttd {{ $isXII ? 'ttd-dual' : 'ttd-single' }}">
+    </table>
+    <div class="ttd {{ $isXII ? 'ttd-dual' : 'ttd-single' }}">
             @if($isXII)
                 <div class="ttd-left">
                     <div class="ttd-title">Mengetahui,<br>Kepala Sekolah,</div>
                     <div class="ttd-name">{{ $namaKepsek }}</div>
                     <div class="ttd-nip">NIP. {{ $nipKepsek }}</div>
-                </div>
+    </div>
             @endif
             <div class="ttd-right">
                 <div class="ttd-title">@if($isXII)&nbsp;<br>@endif Wali Kelas,</div>
@@ -253,5 +219,4 @@
                 @if($nipWali)<div class="ttd-nip">NIP. {{ $nipWali }}</div>@endif
             </div>
         </div>
-    @endif
 </div>
