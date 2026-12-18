@@ -392,9 +392,9 @@ class SettingController extends Controller
     {
         $validated = $request->validate([
             'backup_file' => ['required', 'file', 'mimes:json', 'extensions:json', 'max:102400'],
-            'konfirmasi' => ['required', 'string', Rule::in(['PULIHKAN'])],
+            'konfirmasi' => ['required', 'string', Rule::in(['pemulihan'])],
         ], [
-            'konfirmasi.in' => 'Ketik PULIHKAN untuk menyetujui pemulihan cadangan.',
+            'konfirmasi.in' => 'Ketik pemulihan untuk menyetujui pemulihan cadangan.',
             'backup_file.mimes' => 'File yang dipilih harus berupa cadangan JSON.',
             'backup_file.extensions' => 'Ekstensi file cadangan harus .json.',
         ]);

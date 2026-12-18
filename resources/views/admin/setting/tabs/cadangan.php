@@ -59,8 +59,8 @@
             </div>
 
             <div>
-                <label for="restore-confirmation" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Konfirmasi Keamanan: Ketik <code style="background:#fee2e2;color:#991b1b;padding:2px 5px;border-radius:4px">PULIHKAN</code></label>
-                <input id="restore-confirmation" type="text" name="konfirmasi" autocomplete="off" required style="width:100%;margin-top:4px" placeholder="PULIHKAN">
+                <label for="restore-confirmation" style="font-size:11.5px;font-weight:700;color:var(--admin-text-secondary);text-transform:uppercase;letter-spacing:0.04em">Konfirmasi Keamanan: Ketik <code style="background:#fee2e2;color:#991b1b;padding:2px 5px;border-radius:4px">pemulihan</code></label>
+                <input id="restore-confirmation" type="text" name="konfirmasi" autocomplete="off" required style="width:100%;margin-top:4px" placeholder="pemulihan">
             </div>
 
             <div style="margin-top:auto;padding-top:14px">

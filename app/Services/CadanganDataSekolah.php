@@ -350,7 +350,7 @@ class CadanganDataSekolah
         $retainedIds = CatatanCadangan::query()
             ->orderByDesc('id')
             ->limit(self::RETAINED_BACKUPS)
-            ->select('id');
+            ->pluck('id');
         $cadanganLama = CatatanCadangan::query()
             ->whereNotIn('id', $retainedIds)
             ->get();

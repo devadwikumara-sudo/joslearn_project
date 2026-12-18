@@ -103,7 +103,7 @@ class SettingWorkflowTest extends TestCase
         return [
             'profil' => ['profil', 'name="nama_kepala_sekolah"', 'name="semester_berjalan"'],
             'tahun ajaran' => ['tahun-ajaran', 'name="semester_berjalan"', 'name="nama_kepala_sekolah"'],
-            'cadangan' => ['cadangan', 'name="backup_file"', 'name="nama_ta"'],
+            'cadangan' => ['cadangan', 'placeholder="pemulihan"', 'name="nama_ta"'],
             'tempat sampah' => ['sampah', 'Tempat sampah kosong.', 'name="backup_file"'],
             'log aktivitas' => ['log', 'placeholder="Cari aktivitas"', 'name="backup_file"'],
             'akun' => ['akun', 'Tambah Akun Pengguna', 'name="nama_kepala_sekolah"'],
@@ -967,6 +967,34 @@ class SettingWorkflowTest extends TestCase
         $this->assertStringNotContainsString('access-token-secret', $contents);
     }
 
+    public function test_download_succeeds_and_removes_oldest_backup_when_retention_limit_is_exceeded(): void
+    {
+        Storage::fake('local');
+        $oldBackups = [];
+
+        foreach (range(1, 7) as $index) {
+            $path = "cadangan/cadangan-lama-{$index}.json";
+            Storage::disk('local')->put($path, '{}');
+            $oldBackups[] = CatatanCadangan::query()->create([
+                'nama_file' => "cadangan-lama-{$index}.json",
+                'lokasi' => $path,
+                'ukuran_byte' => 2,
+                'dibuat_oleh' => 1,
+                'created_at' => now()->subDays($index),
+            ]);
+        }
+
+        $response = $this->actingAs($this->user('admin', 1))
+            ->post(route('admin.setting.cadangan.unduh'));
+
+        $latestBackup = CatatanCadangan::query()->orderByDesc('id')->firstOrFail();
+        $response->assertDownload($latestBackup->nama_file);
+        $this->assertSame(7, CatatanCadangan::query()->count());
+        $this->assertDatabaseMissing('catatan_cadangan', ['id' => $oldBackups[0]->id]);
+        Storage::disk('local')->assertMissing($oldBackups[0]->lokasi);
+        Storage::disk('local')->assertExists($latestBackup->lokasi);
+    }
+
     public function test_restoring_backup_replaces_changed_data_without_changing_login_credentials(): void
     {
         Storage::fake('local');
@@ -1003,7 +1031,7 @@ class SettingWorkflowTest extends TestCase
         $response = $this->actingAs($this->user('admin', 1))
             ->post(route('admin.setting.cadangan.pulihkan'), [
                 'backup_file' => UploadedFile::fake()->createWithContent('josbook.json', $contents),
-                'konfirmasi' => 'PULIHKAN',
+                'konfirmasi' => 'pemulihan',
             ]);
 
         $response->assertRedirect();
@@ -1037,7 +1065,7 @@ class SettingWorkflowTest extends TestCase
         $response = $this->actingAs($this->user('admin', 1))
             ->post(route('admin.setting.cadangan.pulihkan'), [
                 'backup_file' => UploadedFile::fake()->createWithContent('invalid.json', '{"format":"unknown"}'),
-                'konfirmasi' => 'PULIHKAN',
+                'konfirmasi' => 'pemulihan',
             ]);
 
         $response->assertSessionHasErrors('backup_file');
