@@ -92,6 +92,17 @@ class HakAksesTest extends TestCase
         $this->actingAs($teacher)->get('/guru/import-data?tab=semua')->assertForbidden();
     }
 
+    public function test_teacher_cannot_submit_student_elective_choices_during_promotion(): void
+    {
+        $teacher = $this->createAccount('guru');
+
+        $this->actingAs($teacher)->post('/guru/kenaikan-kelas/proses', [
+            'kelas_asal' => 'X-1',
+            'keputusan' => [1 => 'Naik'],
+            'mapel_pilihan' => [1 => [10]],
+        ])->assertForbidden();
+    }
+
     private function createAccount(string $role): Pengguna
     {
         return Pengguna::query()->create([

@@ -43,8 +43,10 @@
         'includeGraduationDetails' => true,
         'canManageAcademicRecords' => true,
         'academicMapelOptions' => $academicMapelOptions,
+        'academicElectiveOptions' => $academicElectiveOptions,
         'academicYearOptions' => $academicYearOptions,
         'academicClassOptions' => $academicClassOptions,
+        'academicRaporByHistory' => $academicRaporByHistory,
     ])
 </div>
 @endsection

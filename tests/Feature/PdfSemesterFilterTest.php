@@ -24,6 +24,8 @@ class PdfSemesterFilterTest extends TestCase
             'siswa_ekskul',
             'siswa_kehadiran',
             'siswa_nilai',
+            'siswa_mapel',
+            'mapel_fase',
             'sekolah_mapel_per_tingkat',
             'sekolah_mapel',
             'siswa_riwayat_kelas',
@@ -103,6 +105,25 @@ class PdfSemesterFilterTest extends TestCase
             $table->string('kelompok_mapel');
             $table->unsignedInteger('urutan')->default(0);
         });
+        Schema::create('mapel_fase', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('mapel_id');
+            $table->string('fase');
+            $table->string('kategori');
+            $table->unsignedSmallInteger('urutan');
+            $table->decimal('kktp', 5, 2);
+            $table->unique(['mapel_id', 'fase']);
+        });
+        Schema::create('siswa_mapel', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('siswa_id');
+            $table->unsignedBigInteger('mapel_id');
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->boolean('diampu_ganjil')->default(false);
+            $table->boolean('diampu_genap')->default(false);
+            $table->timestamps();
+            $table->unique(['siswa_id', 'mapel_id', 'tahun_ajaran_id']);
+        });
         Schema::create('siswa_nilai', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('riwayat_kelas_id');
@@ -172,6 +193,15 @@ class PdfSemesterFilterTest extends TestCase
             ['tingkat' => 'X', 'mapel_id' => 1, 'kelompok_mapel' => 'Mapel', 'urutan' => 1],
             ['tingkat' => 'XI', 'mapel_id' => 1, 'kelompok_mapel' => 'Mapel', 'urutan' => 1],
             ['tingkat' => 'XII', 'mapel_id' => 1, 'kelompok_mapel' => 'Mapel', 'urutan' => 1],
+        ]);
+        DB::table('mapel_fase')->insert([
+            ['mapel_id' => 1, 'fase' => 'E', 'kategori' => 'wajib', 'urutan' => 1, 'kktp' => 75],
+            ['mapel_id' => 1, 'fase' => 'F', 'kategori' => 'wajib', 'urutan' => 1, 'kktp' => 75],
+        ]);
+        DB::table('siswa_mapel')->insert([
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 1, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 2, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 3, 'diampu_ganjil' => true, 'diampu_genap' => true],
         ]);
         DB::table('siswa_nilai')->insert([
             ['riwayat_kelas_id' => 1, 'semester' => 'Ganjil', 'mapel_id' => 1, 'nilai_angka' => 81],
@@ -824,6 +854,23 @@ class PdfSemesterFilterTest extends TestCase
             ['tingkat' => 'XII', 'mapel_id' => 1, 'kelompok_mapel' => 'Wajib XII', 'urutan' => 1],
             ['tingkat' => 'XII', 'mapel_id' => 4, 'kelompok_mapel' => 'Wajib XII', 'urutan' => 2],
         ]);
+        DB::table('mapel_fase')->delete();
+        DB::table('mapel_fase')->insert([
+            ['mapel_id' => 1, 'fase' => 'E', 'kategori' => 'wajib', 'urutan' => 1, 'kktp' => 75],
+            ['mapel_id' => 2, 'fase' => 'E', 'kategori' => 'wajib', 'urutan' => 2, 'kktp' => 75],
+            ['mapel_id' => 1, 'fase' => 'F', 'kategori' => 'wajib', 'urutan' => 1, 'kktp' => 75],
+            ['mapel_id' => 3, 'fase' => 'F', 'kategori' => 'wajib', 'urutan' => 2, 'kktp' => 75],
+            ['mapel_id' => 4, 'fase' => 'F', 'kategori' => 'wajib', 'urutan' => 3, 'kktp' => 75],
+        ]);
+        DB::table('siswa_mapel')->delete();
+        DB::table('siswa_mapel')->insert([
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 1, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 2, 'tahun_ajaran_id' => 1, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 2, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 3, 'tahun_ajaran_id' => 2, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 1, 'tahun_ajaran_id' => 3, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => 1, 'mapel_id' => 4, 'tahun_ajaran_id' => 3, 'diampu_ganjil' => true, 'diampu_genap' => true],
+        ]);
 
         DB::table('siswa_nilai')->insert([
             ['riwayat_kelas_id' => 1, 'semester' => 'Genap', 'mapel_id' => 2, 'nilai_angka' => 72],
@@ -853,7 +900,7 @@ class PdfSemesterFilterTest extends TestCase
             ->assertSee('Semester 6')
             ->assertSeeInOrder([
                 'Kelas X-4',
-                'Wajib X',
+                'I. Mata Pelajaran Wajib',
                 'Matematika',
                 '81',
                 '82',
@@ -863,14 +910,14 @@ class PdfSemesterFilterTest extends TestCase
                 '81,00',
                 '77,00',
                 'Kelas XI-5',
-                'Wajib XI',
+                'I. Mata Pelajaran Wajib',
                 '88',
                 '89',
                 'Fisika Kelas XI',
                 '86',
                 '90',
                 'Kelas XII-1',
-                'Wajib XII',
+                'I. Mata Pelajaran Wajib',
                 '93',
                 '96',
                 'Biologi Kelas XII',

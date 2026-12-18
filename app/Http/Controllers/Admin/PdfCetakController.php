@@ -13,6 +13,7 @@ use App\Models\SiswaKehadiran;
 use App\Models\SiswaNilai;
 use App\Models\SiswaRiwayatKelas;
 use App\Services\AksesGuru;
+use App\Services\RaporService;
 use App\Support\FotoSiswa;
 use App\Support\Semester;
 use Illuminate\Database\Eloquent\Builder;
@@ -322,23 +323,6 @@ class PdfCetakController extends Controller
         }
         $hideEmptySlots = $request->boolean('hide_empty');
 
-        $tingkatMapel = [];
-        $mapelKurikulumRows = DB::table('sekolah_mapel_per_tingkat as kurikulum')
-            ->join('sekolah_mapel as mapel', 'mapel.id', '=', 'kurikulum.mapel_id')
-            ->orderBy('kurikulum.tingkat')
-            ->orderBy('kurikulum.urutan')
-            ->orderBy('mapel.nama')
-            ->get([
-                'kurikulum.tingkat',
-                'kurikulum.kelompok_mapel',
-                'mapel.kode',
-                'mapel.nama',
-            ]);
-
-        foreach ($mapelKurikulumRows as $mapelKurikulum) {
-            $tingkatMapel[$mapelKurikulum->tingkat][$mapelKurikulum->kelompok_mapel][$mapelKurikulum->kode] = $mapelKurikulum->nama;
-        }
-
         // 5. Query Siswa & Bangun Data Lengkap
         $siswaCollection = SiswaBiodata::whereIn('id', $siswaIds)
             ->whereNull('deleted_at')
@@ -401,34 +385,9 @@ class PdfCetakController extends Controller
                     $nilaiMap[$semKey][$nr->kode] = $nr->nilai_angka;
                 }
 
-                // Kehadiran & Kokurikuler
+                // Catatan semester dipakai untuk menentukan periode yang memiliki data.
                 $hadirRows = SiswaKehadiran::where('riwayat_kelas_id', $rk->id)->get();
-                $hadirMap = ['Ganjil' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0], 'Genap' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0]];
-                $kokurMap = ['Ganjil' => null, 'Genap' => null];
-
-                foreach ($hadirRows as $hr) {
-                    $semKey = ($hr->semester === 2 || strtolower($hr->semester) === 'genap') ? 'Genap' : 'Ganjil';
-                    $hadirMap[$semKey]['sakit'] = $hr->sakit;
-                    $hadirMap[$semKey]['izin'] = $hr->izin;
-                    $hadirMap[$semKey]['alpa'] = $hr->alpa;
-                    if ($hr->kokurikuler) {
-                        $kokurMap[$semKey] = $hr->kokurikuler;
-                    }
-                }
-
-                // Ekskul
                 $ekskulRows = SiswaEkskul::where('riwayat_kelas_id', $rk->id)->get();
-                $ekskulGrouped = [];
-                foreach ($ekskulRows as $er) {
-                    $semKey = ($er->semester === 2 || strtolower($er->semester) === 'genap') ? 'Genap' : 'Ganjil';
-                    if (! isset($ekskulGrouped[$er->nama_kegiatan])) {
-                        $ekskulGrouped[$er->nama_kegiatan] = [
-                            'nama' => $er->nama_kegiatan,
-                            'nilai' => ['Ganjil' => '-', 'Genap' => '-'],
-                        ];
-                    }
-                    $ekskulGrouped[$er->nama_kegiatan]['nilai'][$semKey] = $er->predikat ?: 'B';
-                }
 
                 // Wali Kelas
                 $waliKelasNama = $rk->nama_wali_kelas;
@@ -456,14 +415,13 @@ class PdfCetakController extends Controller
                     continue;
                 }
 
+                $rapor = app(RaporService::class)->susun($s, $rk, $reportTerms);
                 $riwayatDataList[] = [
                     'riwayatKelas' => $rk,
                     'kelasTujuanNama' => $this->kelasTujuanDariRiwayat($rk, $riwayatSemua),
                     'taNama' => $taNama,
                     'nilaiMap' => $nilaiMap,
-                    'hadirMap' => $hadirMap,
-                    'kokurMap' => $kokurMap,
-                    'ekskulList' => array_values($ekskulGrouped),
+                    'rapor' => $rapor,
                     'waliKelasNama' => $waliKelasNama,
                     'waliKelasNip' => $waliKelasNip,
                     'slotSemesters' => $reportTerms,
@@ -488,9 +446,7 @@ class PdfCetakController extends Controller
                         'kelasTujuanNama' => null,
                         'taNama' => 'Belum ada data',
                         'nilaiMap' => ['Ganjil' => [], 'Genap' => []],
-                        'hadirMap' => ['Ganjil' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0], 'Genap' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0]],
-                        'kokurMap' => ['Ganjil' => null, 'Genap' => null],
-                        'ekskulList' => [],
+                        'rapor' => app(RaporService::class)->susun($s, $emptyHistory, $selectedTerms),
                         'waliKelasNama' => null,
                         'waliKelasNip' => null,
                         'slotSemesters' => $selectedTerms,
@@ -633,7 +589,6 @@ class PdfCetakController extends Controller
             'selectedSlotGrades',
             'hideEmptySlots',
             'paper',
-            'tingkatMapel',
             'subTitle',
             'showCover',
             'coverKelasList',

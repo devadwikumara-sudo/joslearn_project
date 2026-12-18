@@ -156,8 +156,10 @@
         'canManageAcademicRecords' => $canManageAcademicRecords ?? false,
         'academicManagePermissions' => $academicManagePermissions ?? [],
         'academicMapelOptions' => $academicMapelOptions ?? collect(),
+        'academicElectiveOptions' => $academicElectiveOptions ?? collect(),
         'academicYearOptions' => $academicYearOptions ?? collect(),
         'academicClassOptions' => $academicClassOptions ?? collect(),
+        'academicRaporByHistory' => $academicRaporByHistory ?? collect(),
     ])
 
     @foreach($sections as $sectionTitle => $fields)

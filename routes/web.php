@@ -363,6 +363,7 @@ Route::middleware(['auth', 'role.web'])
         Route::post('/{jenis}', [AcademicRecordController::class, 'store'])->name('store');
         Route::put('/{jenis}/{record}', [AcademicRecordController::class, 'update'])->name('update');
         Route::delete('/{jenis}/{record}', [AcademicRecordController::class, 'destroy'])->name('destroy');
+        Route::put('/pilihan-mapel', [AcademicRecordController::class, 'simpanPilihanMapel'])->name('pilihan');
     });
 
 // ─── DASHBOARD LAMA (backward compat redirect) ───────────────────────────────

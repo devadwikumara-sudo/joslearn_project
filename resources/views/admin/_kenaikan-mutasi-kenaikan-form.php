@@ -1,5 +1,8 @@
 <form action="{{ route($routePrefix . '.kenaikan-kelas.proses') }}" method="POST">
     @csrf
+    @php
+        $tampilkanPilihanMapel = $isAdmin && str_starts_with($kelasAsal, 'X-') && $pilihanMapelFase->isNotEmpty();
+    @endphp
     <input type="hidden" name="ta_aktif" value="{{ $taAktif }}">
     <input type="hidden" name="ta_berikutnya" value="{{ $taBerikutnya }}">
     <input type="hidden" name="kelas_asal" value="{{ $kelasAsal }}">
@@ -25,6 +28,9 @@
                     </span>
                 </div>
                 <p class="sub" style="margin:4px 0 0">Tentukan status kenaikan kelas siswa secara serentak atau perorangan. Riwayat nilai dan kelas sebelumnya tetap tersimpan permanen.</p>
+                @if($tampilkanPilihanMapel)
+                    <p class="sub" role="note" style="margin:6px 0 0;color:#92400e">Pilih mapel pilihan tiap siswa untuk Fase F. Pilihan yang belum ditetapkan akan ditandai pada rapor dan dapat dilengkapi di Detail Siswa.</p>
+                @endif
             </div>
             <span class="sp"></span>
             @if(count($siswaList) > 0)
@@ -51,6 +57,9 @@
                         <th style="width:160px">NISN</th>
                         <th style="width:160px">Keputusan Status</th>
                         <th>Kelas Tujuan ({{ $taBerikutnya }})</th>
+                        @if($tampilkanPilihanMapel)
+                            <th>Mapel Pilihan Fase F (opsional)</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -107,10 +116,24 @@
                                 @endif
                             </div>
                         </td>
+                        @if($tampilkanPilihanMapel)
+                            @php($mapelPilihanTerpilih = $mapelPilihanByStudent->get($s->id, []))
+                            <td>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 10px;max-height:150px;overflow:auto">
+                                    @foreach($pilihanMapelFase as $pilihan)
+                                        <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;font-weight:500">
+                                            <input type="checkbox" name="mapel_pilihan[{{ $s->id }}][]" value="{{ $pilihan->mapel_id }}"
+                                                @checked(in_array((int) $pilihan->mapel_id, $mapelPilihanTerpilih, true))>
+                                            <span>{{ $pilihan->mapel?->nama }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </td>
+                        @endif
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" style="text-align:center;padding:36px;color:var(--mu)">
+                        <td colspan="{{ $tampilkanPilihanMapel ? 6 : 5 }}" style="text-align:center;padding:36px;color:var(--mu)">
                             <div style="font-size:32px;margin-bottom:8px">👥</div>
                             <div style="font-size:14px;font-weight:600">Tidak ada siswa aktif di kelas {{ $kelasAsal }} pada tahun ajaran {{ $taAktif }}.</div>
                         </td>

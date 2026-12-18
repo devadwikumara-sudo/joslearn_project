@@ -10,7 +10,11 @@
     @endphp
 
     {{-- 1. Sampul Kelas jika diminta atau jika mencetak satu kelas penuh --}}
-    @if(!empty($showCover) && !empty($coverKelasList))
+    @if(!empty($showCover)
+        && !empty($coverKelasList)
+        && ((!empty($optBio) && empty($optNilai) && empty($optHadir) && empty($optEkskul) && empty($optNaik))
+            || (!empty($optBio) && !empty($optNilai) && !empty($optHadir) && !empty($optEkskul)
+                && (!empty($optNaik) || !empty($coverRequestedAll)))))
         @php $cov = $coverKelasList[0]; @endphp
         @include('pdf.cover', [
             'sekolah'   => $sekolah,
@@ -55,16 +59,10 @@
                         'riwayatKelas'   => $rk['riwayatKelas'],
                         'kelasTujuanNama' => $rk['kelasTujuanNama'] ?? null,
                         'taNama'         => $rk['taNama'],
-                        'kktp'           => $kktp ?? 75,
                         'filterSem'      => $reportFilterSem ?? 'Semua',
-                        'nilaiMap'       => $rk['nilaiMap'] ?? [],
-                        'kokurMap'       => $rk['kokurMap'] ?? [],
-                        'ekskulList'     => $rk['ekskulList'] ?? [],
-                        'hadirMap'       => $rk['hadirMap'] ?? [],
+                        'rapor'          => $rk['rapor'] ?? [],
                         'waliKelasNama'  => $rk['waliKelasNama'] ?? null,
                         'waliKelasNip'   => $rk['waliKelasNip'] ?? null,
-                        'nextKelasMap'   => $nextKelasMap ?? [],
-                        'tingkatMapel'   => $tingkatMapel ?? null,
                         'optNilai'       => $optNilai,
                         'optHadir'       => $optHadir,
                         'optEkskul'      => $optEkskul,

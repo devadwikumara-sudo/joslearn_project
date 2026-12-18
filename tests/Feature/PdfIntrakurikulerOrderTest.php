@@ -9,129 +9,18 @@ use App\Models\SiswaRiwayatKelas;
 use App\Services\DokumenSiswaPdf;
 use Illuminate\Contracts\View\Factory as ViewFactory;
 use Illuminate\Contracts\View\View as ViewContract;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Tests\TestCase;
 
 class PdfIntrakurikulerOrderTest extends TestCase
 {
-    protected function setUp(): void
+    public function test_nilai_and_all_pdfs_render_categories_and_cells_from_the_shared_report(): void
     {
-        parent::setUp();
-
-        foreach ([
-            'siswa_nilai',
-            'siswa_kehadiran',
-            'siswa_ekskul',
-            'sekolah_mapel_per_tingkat',
-            'sekolah_mapel',
-        ] as $table) {
-            Schema::dropIfExists($table);
-        }
-
-        Schema::create('sekolah_mapel', function (Blueprint $table): void {
-            $table->id();
-            $table->string('kode');
-            $table->string('nama');
-        });
-        Schema::create('sekolah_mapel_per_tingkat', function (Blueprint $table): void {
-            $table->id();
-            $table->string('tingkat');
-            $table->unsignedBigInteger('mapel_id');
-            $table->string('kelompok_mapel');
-            $table->unsignedInteger('urutan');
-        });
-        Schema::create('siswa_nilai', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedBigInteger('riwayat_kelas_id');
-            $table->string('semester');
-            $table->unsignedBigInteger('mapel_id');
-            $table->decimal('nilai_angka', 5, 2);
-        });
-        Schema::create('siswa_kehadiran', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedBigInteger('riwayat_kelas_id');
-            $table->string('semester');
-            $table->unsignedSmallInteger('sakit')->default(0);
-            $table->unsignedSmallInteger('izin')->default(0);
-            $table->unsignedSmallInteger('alpa')->default(0);
-            $table->text('kokurikuler')->nullable();
-        });
-        Schema::create('siswa_ekskul', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedBigInteger('riwayat_kelas_id');
-            $table->string('semester');
-            $table->string('nama_kegiatan');
-            $table->string('predikat')->nullable();
-        });
-
-        DB::table('sekolah_mapel')->insert([
-            ['id' => 1, 'kode' => 'jaw', 'nama' => 'Bahasa Jawa'],
-            ['id' => 2, 'kode' => 'agm', 'nama' => 'Pendidikan Agama dan Budi Pekerti'],
-            ['id' => 3, 'kode' => 'fis', 'nama' => 'Fisika'],
-            ['id' => 4, 'kode' => 'pnc', 'nama' => 'Pendidikan Pancasila'],
-        ]);
-        DB::table('sekolah_mapel_per_tingkat')->insert([
-            ['tingkat' => 'XI', 'mapel_id' => 1, 'kelompok_mapel' => 'II. Muatan Lokal', 'urutan' => 1],
-            ['tingkat' => 'XI', 'mapel_id' => 2, 'kelompok_mapel' => 'I. Mata Pelajaran Wajib', 'urutan' => 2],
-            ['tingkat' => 'XI', 'mapel_id' => 3, 'kelompok_mapel' => 'II. Mata Pelajaran Pilihan', 'urutan' => 3],
-            ['tingkat' => 'XI', 'mapel_id' => 4, 'kelompok_mapel' => 'I. Mata Pelajaran Wajib', 'urutan' => 4],
-        ]);
-        DB::table('siswa_nilai')->insert([
-            ['riwayat_kelas_id' => 99, 'semester' => 'Ganjil', 'mapel_id' => 1, 'nilai_angka' => 85],
-            ['riwayat_kelas_id' => 99, 'semester' => 'Ganjil', 'mapel_id' => 2, 'nilai_angka' => 80],
-            ['riwayat_kelas_id' => 99, 'semester' => 'Ganjil', 'mapel_id' => 3, 'nilai_angka' => 90],
-            ['riwayat_kelas_id' => 99, 'semester' => 'Ganjil', 'mapel_id' => 4, 'nilai_angka' => 88],
-        ]);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach ([
-            'siswa_nilai',
-            'siswa_kehadiran',
-            'siswa_ekskul',
-            'sekolah_mapel_per_tingkat',
-            'sekolah_mapel',
-        ] as $table) {
-            Schema::dropIfExists($table);
-        }
-
-        parent::tearDown();
-    }
-
-    public function test_nilai_and_all_pdfs_render_categories_in_canonical_order(): void
-    {
-        $kelompokMapel = [
-            'II. Muatan Lokal' => [
-                'jaw' => 'Bahasa Jawa',
-            ],
-            'I. Mata Pelajaran Wajib' => [
-                'agm' => 'Pendidikan Agama dan Budi Pekerti',
-                'pnc' => 'Pendidikan Pancasila',
-            ],
-            'II. Mata Pelajaran Pilihan' => [
-                'fis' => 'Fisika',
-            ],
-        ];
-        $riwayat = new SiswaRiwayatKelas;
-        $riwayat->id = 99;
-        $riwayat->setRelation('kelas', new SekolahKelas([
-            'nama' => 'XI-1',
-            'tingkat' => 'XI',
-        ]));
-        $riwayat->setRelation('tahunAjaran', null);
+        $riwayat = $this->riwayat();
         $viewFactory = app(ViewFactory::class);
 
         foreach (['nilai', 'all'] as $jenis) {
-            [$html, $pdfBytes] = $this->buatPdf(
-                $jenis,
-                $kelompokMapel,
-                $riwayat,
-                $viewFactory
-            );
+            [$html, $adminHtml, $pdfBytes] = $this->buatPdf($jenis, $riwayat, $viewFactory);
 
             $kategori = [
                 'I. Mata Pelajaran Wajib',
@@ -139,84 +28,77 @@ class PdfIntrakurikulerOrderTest extends TestCase
                 'III. Muatan Lokal',
             ];
             $posisiKategori = array_map(
-                static fn (string $kategori): int|false => strpos($html, $kategori),
+                static fn (string $namaKategori): int|false => strpos($html, $namaKategori),
                 $kategori
             );
             $this->assertNotContains(false, $posisiKategori);
             $posisiTerurut = $posisiKategori;
             sort($posisiTerurut);
             $this->assertSame($posisiTerurut, $posisiKategori);
-            foreach ($kategori as $index => $namaKategori) {
-                $awal = strpos($html, $namaKategori);
-                $akhir = $index + 1 < count($kategori)
-                    ? strpos($html, '<tr class="gh">', $awal + strlen($namaKategori))
-                    : strlen($html);
-                $kelompokHtml = substr($html, $awal, $akhir - $awal);
-                $this->assertMatchesRegularExpression(
-                    '/<tr(?: class="[^"]+")?\s*>\s*<td>1<\/td>/',
-                    $kelompokHtml
-                );
+
+            foreach ([
+                'Bahasa Jawa',
+                'Fisika',
+                'Pendidikan Agama dan Budi Pekerti',
+                'Pendidikan Pancasila',
+            ] as $namaMapel) {
+                $this->assertStringContainsString($namaMapel, $html);
             }
-            $this->assertSame(1, substr_count($html, 'Bahasa Jawa'));
-            $this->assertSame(1, substr_count($html, 'Fisika'));
-            $this->assertSame(1, substr_count($html, 'Pendidikan Agama dan Budi Pekerti'));
-            $this->assertSame(1, substr_count($html, 'Pendidikan Pancasila'));
-            foreach ([80, 85, 88, 90] as $nilai) {
-                $this->assertMatchesRegularExpression(
-                    '/<td>'.$nilai.'(?:\.0+)?<\/td>/',
-                    $html
-                );
+
+            foreach (['80', '85', '88', '90', 'Belum diinput', 'X', '85,75'] as $nilai) {
+                $this->assertStringContainsString($nilai, $html);
+                $this->assertStringContainsString($nilai, $adminHtml);
             }
+            preg_match('/<table class="lt lt-intra academic-report-table">.*?<\/table>/s', $html, $pdfTable);
+            preg_match('/<table class="lt lt-intra academic-report-table">.*?<\/table>/s', $adminHtml, $adminTable);
+            $this->assertSame($pdfTable[0] ?? null, $adminTable[0] ?? null);
             $this->assertStringStartsWith('%PDF-', $pdfBytes);
         }
     }
 
-    public function test_empty_categories_remain_optional_or_can_be_preserved_for_nilai(): void
+    public function test_empty_categories_do_not_create_empty_rows_in_the_shared_report(): void
     {
-        $kelompokMapel = [
-            'Muatan Lokal' => [
-                'jaw' => 'Bahasa Jawa',
+        $html = app(ViewFactory::class)->make('rapor._laporan', [
+            'siswa' => new SiswaBiodata(['nama_lengkap' => 'Siswa Uji']),
+            'sekolah' => (object) [],
+            'riwayatKelas' => $this->riwayat(),
+            'taNama' => '2025/2026',
+            'filterSem' => 'Ganjil',
+            'rapor' => [
+                'identitas' => [],
+                'kelompok_mapel' => [
+                    'I. Mata Pelajaran Wajib' => [],
+                    'II. Mata Pelajaran Pilihan' => [],
+                    'III. Muatan Lokal' => [],
+                ],
+                'semester' => [],
+                'peringatan' => [],
+                'jumlah_mapel_belum_diinput' => 0,
+                'daftar_mapel_belum_diinput' => [],
             ],
-        ];
+            'slotSemesters' => ['Ganjil', 'Genap'],
+            'emptySemesters' => [],
+            'optNilai' => true,
+            'optHadir' => false,
+            'optEkskul' => false,
+            'optNaik' => false,
+        ])->render();
 
-        $all = DokumenSiswaPdf::urutkanKelompokMapel($kelompokMapel);
-        $nilai = DokumenSiswaPdf::urutkanKelompokMapel($kelompokMapel, true);
-
-        $this->assertSame([
-            'III. Muatan Lokal' => [
-                'jaw' => 'Bahasa Jawa',
-            ],
-        ], $all);
-        $this->assertSame([
-            'I. Mata Pelajaran Wajib' => [],
-            'II. Mata Pelajaran Pilihan' => [],
-            'III. Muatan Lokal' => [
-                'jaw' => 'Bahasa Jawa',
-            ],
-        ], $nilai);
+        $this->assertStringNotContainsString('<tr class="gh">', $html);
     }
 
     private function buatPdf(
         string $jenis,
-        array $kelompokMapel,
         SiswaRiwayatKelas $riwayat,
         ViewFactory $viewFactory,
     ): array {
+        $report = $this->rapor();
         $dataBuilder = [
-            'tingkatMapel' => ['XI' => $kelompokMapel],
             'siswaItems' => [[
                 'siswa' => null,
                 'riwayat' => [[
                     'riwayatKelas' => $riwayat,
-                    'nilaiMap' => [
-                        'Ganjil' => [
-                            'agm' => 80,
-                            'pnc' => 88,
-                            'fis' => 90,
-                            'jaw' => 85,
-                        ],
-                        'Genap' => [],
-                    ],
+                    'rapor' => $report,
                 ]],
             ]],
         ];
@@ -225,14 +107,15 @@ class PdfIntrakurikulerOrderTest extends TestCase
         $this->app->instance(PdfCetakController::class, $controller);
 
         $html = '';
+        $adminHtml = '';
         $mockViewFactory = Mockery::mock(ViewFactory::class);
         $mockViewFactory->shouldReceive('make')->once()->andReturnUsing(
-            function (...$arguments) use ($viewFactory, $riwayat, &$html): ViewContract {
+            function (...$arguments) use ($viewFactory, $riwayat, &$html, &$adminHtml): ViewContract {
                 [$viewName, $data] = $arguments;
                 $this->assertSame('siswa-mobile.dokumen-lengkap', $viewName);
                 $riwayatData = $data['siswaItems'][0]['riwayat'][0];
 
-                $html = $viewFactory->make('pdf.capaian', [
+                $viewData = [
                     'siswa' => new SiswaBiodata([
                         'nama_lengkap' => 'Siswa Uji',
                         'nisn' => '1234567890',
@@ -241,24 +124,20 @@ class PdfIntrakurikulerOrderTest extends TestCase
                     'sekolah' => (object) [],
                     'riwayatKelas' => $riwayat,
                     'taNama' => '2025/2026',
-                    'kktp' => 75,
                     'filterSem' => 'Ganjil',
-                    'nilaiMap' => $riwayatData['nilaiMap'],
-                    'kokurMap' => ['Ganjil' => null, 'Genap' => null],
-                    'ekskulList' => [],
-                    'hadirMap' => [
-                        'Ganjil' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-                        'Genap' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-                    ],
-                    'nextKelasMap' => [],
-                    'tingkatMapel' => $data['tingkatMapel'],
-                    'slotSemesters' => ['Ganjil'],
+                    'rapor' => $riwayatData['rapor'],
+                    'slotSemesters' => ['Ganjil', 'Genap'],
                     'emptySemesters' => [],
                     'optNilai' => true,
                     'optHadir' => false,
                     'optEkskul' => false,
                     'optNaik' => false,
-                ])->render();
+                ];
+                $html = $viewFactory->make('rapor._laporan', $viewData)->render();
+                $adminHtml = $viewFactory->make(
+                    'rapor._laporan',
+                    $viewData + ['adminPreview' => true]
+                )->render();
 
                 $view = Mockery::mock(ViewContract::class);
                 $view->shouldReceive('render')->once()->andReturn($html);
@@ -280,6 +159,77 @@ class PdfIntrakurikulerOrderTest extends TestCase
             $this->app->instance(ViewFactory::class, $viewFactory);
         }
 
-        return [$html, $pdfBytes];
+        return [$html, $adminHtml, $pdfBytes];
+    }
+
+    private function rapor(): array
+    {
+        return [
+            'identitas' => [
+                'nama' => 'Siswa Uji',
+                'nis' => '1234',
+                'nisn' => '1234567890',
+                'tingkat' => 'XI',
+                'kelas' => 'XI-1',
+            ],
+            'kelompok_mapel' => [
+                'I. Mata Pelajaran Wajib' => [
+                    $this->mapel(2, 'Pendidikan Agama dan Budi Pekerti', 80),
+                    $this->mapel(4, 'Pendidikan Pancasila', 88),
+                ],
+                'II. Mata Pelajaran Pilihan' => [
+                    $this->mapel(3, 'Fisika', 90, 'Belum diinput'),
+                ],
+                'III. Muatan Lokal' => [
+                    $this->mapel(1, 'Bahasa Jawa', 85, 'X'),
+                ],
+            ],
+            'semester' => [
+                'Ganjil' => [
+                    'rata_rata_format' => '85,75',
+                    'belum_lengkap' => true,
+                ],
+                'Genap' => [
+                    'rata_rata_format' => '-',
+                    'belum_lengkap' => false,
+                ],
+            ],
+            'ekskul' => [],
+            'peringatan' => [],
+            'jumlah_mapel_belum_diinput' => 1,
+            'daftar_mapel_belum_diinput' => ['Fisika'],
+        ];
+    }
+
+    private function mapel(int $id, string $nama, int $nilai, ?string $nilaiGenap = null): array
+    {
+        return [
+            'id' => $id,
+            'nama' => $nama,
+            'kktp' => 75,
+            'semester' => [
+                'Ganjil' => [
+                    'status' => 'nilai',
+                    'tampilan' => (string) $nilai,
+                ],
+                'Genap' => [
+                    'status' => $nilaiGenap === 'X' ? 'tidak_diampu' : 'belum_diinput',
+                    'tampilan' => $nilaiGenap ?? 'Belum diinput',
+                ],
+            ],
+        ];
+    }
+
+    private function riwayat(): SiswaRiwayatKelas
+    {
+        $riwayat = new SiswaRiwayatKelas;
+        $riwayat->id = 99;
+        $riwayat->setRelation('kelas', new SekolahKelas([
+            'nama' => 'XI-1',
+            'tingkat' => 'XI',
+        ]));
+        $riwayat->setRelation('tahunAjaran', null);
+
+        return $riwayat;
     }
 }

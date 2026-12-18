@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Controllers\Api\NilaiApiController;
 use App\Http\Controllers\Admin\PdfCetakController;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
@@ -23,12 +22,6 @@ class DokumenSiswaPdf
 {
     /** F4 (215 x 330 mm) dalam poin, sama dengan ukuran bawaan cetak web. */
     private const KERTAS_F4 = [0, 0, 609.45, 935.43];
-
-    private const KELOMPOK_MAPEL = [
-        'I. Mata Pelajaran Wajib',
-        'II. Mata Pelajaran Pilihan',
-        'III. Muatan Lokal',
-    ];
 
     /** Pilihan isi per jenis unduhan; sama dengan preset toolbar halaman cetak web. */
     private const ISI = [
@@ -69,6 +62,15 @@ class DokumenSiswaPdf
         ?string $semester,
         ?array $filterSemua = null
     ): DomPdf {
+        $coverRequestedAll = $filterSemua === null
+            ? $jenis === 'all'
+            : count(array_filter([
+                'bio' => $filterSemua['bio'],
+                'nilai' => $filterSemua['nilai'],
+                'hadir' => $filterSemua['hadir'],
+                'ekskul' => $filterSemua['ekskul'],
+                'naik' => $filterSemua['naik'],
+            ])) === 5;
         $isi = $filterSemua === null
             ? self::ISI[$jenis]
             : array_keys(array_filter([
@@ -116,6 +118,7 @@ class DokumenSiswaPdf
             Request::create('/', 'GET', $parameter),
             [$siswa->id]
         );
+        $data['coverRequestedAll'] = $coverRequestedAll;
 
         if ($filterSemua !== null && in_array('naik', $isi, true)) {
             $adaKeputusanKenaikan = collect($data['siswaItems'][0]['riwayat'] ?? [])
@@ -125,99 +128,6 @@ class DokumenSiswaPdf
             if (! $adaKeputusanKenaikan) {
                 $isi = array_values(array_diff($isi, ['naik']));
                 $data['optNaik'] = false;
-            }
-        }
-
-        if ($jenis === 'nilai' && $riwayat && $semester) {
-            $tingkat = (string) ($riwayat->kelas?->tingkat
-                ?? \App\Support\Semester::tingkatDariNamaKelas($riwayat->kelas?->nama ?? ''));
-            $dataSemester = NilaiApiController::ambilDataSemester(
-                $riwayat->id,
-                $tingkat,
-                $semester
-            );
-
-            $mapelByCategory = array_fill_keys(self::KELOMPOK_MAPEL, []);
-            $kategoriByNama = [];
-            $urutanByKategoriNama = [];
-            $urutanKategori = array_fill_keys(self::KELOMPOK_MAPEL, 0);
-            foreach ($data['tingkatMapel'] as $mapelPerTingkat) {
-                foreach ($mapelPerTingkat as $namaKelompok => $daftarMapel) {
-                    $kategori = self::kategoriMapel($namaKelompok);
-                    foreach ($daftarMapel as $namaMapel) {
-                        $kategoriByNama[$namaMapel] ??= $kategori;
-                        $urutanByKategoriNama[$kategori][$namaMapel]
-                            ??= $urutanKategori[$kategori]++;
-                    }
-                }
-            }
-
-            $mapelKeyByNama = [];
-            $posisi = 0;
-            foreach ($data['tingkatMapel'][$tingkat] ?? [] as $namaKelompok => $daftarMapel) {
-                $kategori = self::kategoriMapel($namaKelompok);
-                foreach ($daftarMapel as $namaMapel) {
-                    $kode = 'kurikulum_'.$posisi;
-                    $mapelByCategory[$kategori][] = [
-                        'kode' => $kode,
-                        'nama' => $namaMapel,
-                        'urutan' => $urutanByKategoriNama[$kategori][$namaMapel] ?? $posisi,
-                        'posisi' => $posisi++,
-                    ];
-                    $mapelKeyByNama[$namaMapel] = $kode;
-                }
-            }
-
-            $nilaiPerMapel = [];
-            foreach ($dataSemester['nilai'] as $index => $item) {
-                $namaMapel = $item['mapel'];
-                $kode = $mapelKeyByNama[$namaMapel] ?? null;
-                if ($kode === null) {
-                    $kategori = filled($item['kelompok'])
-                        ? self::kategoriMapel($item['kelompok'])
-                        : ($kategoriByNama[$namaMapel] ?? self::KELOMPOK_MAPEL[1]);
-                    $kode = 'nilai_'.$index;
-                    $mapelByCategory[$kategori][] = [
-                        'kode' => $kode,
-                        'nama' => $namaMapel,
-                        'urutan' => $urutanByKategoriNama[$kategori][$namaMapel] ?? PHP_INT_MAX,
-                        'posisi' => $posisi++,
-                    ];
-                    $mapelKeyByNama[$namaMapel] = $kode;
-                }
-                $nilaiPerMapel[$kode] = $item['nilai'];
-            }
-
-            $mapelPerKelompok = [];
-            foreach (self::KELOMPOK_MAPEL as $kelompok) {
-                usort(
-                    $mapelByCategory[$kelompok],
-                    static fn (array $a, array $b): int => ($a['urutan'] <=> $b['urutan'])
-                        ?: ($a['posisi'] <=> $b['posisi'])
-                );
-                foreach ($mapelByCategory[$kelompok] as $mapel) {
-                    $mapelPerKelompok[$kelompok][$mapel['kode']] = $mapel['nama'];
-                }
-            }
-            $data['tingkatMapel'] = [
-                $tingkat => self::urutkanKelompokMapel($mapelPerKelompok, true),
-            ];
-            foreach ($data['siswaItems'][0]['riwayat'] as &$riwayatData) {
-                if ($riwayatData['riwayatKelas']->id !== $riwayat->id) {
-                    continue;
-                }
-                $riwayatData['nilaiMap'] = [
-                    'Ganjil' => $semester === 'Ganjil' ? $nilaiPerMapel : [],
-                    'Genap' => $semester === 'Genap' ? $nilaiPerMapel : [],
-                ];
-                break;
-            }
-            unset($riwayatData);
-        }
-
-        if ($jenis === 'all') {
-            foreach ($data['tingkatMapel'] as $tingkat => $mapelPerKelompok) {
-                $data['tingkatMapel'][$tingkat] = self::urutkanKelompokMapel($mapelPerKelompok);
             }
         }
 
@@ -238,42 +148,5 @@ class DokumenSiswaPdf
         );
 
         return Pdf::loadHTML($html)->setPaper(self::KERTAS_F4);
-    }
-
-    public static function urutkanKelompokMapel(array $kelompokMapel, bool $sertakanKelompokKosong = false): array
-    {
-        $mapelByCategory = $sertakanKelompokKosong
-            ? array_fill_keys(self::KELOMPOK_MAPEL, [])
-            : [];
-
-        foreach ($kelompokMapel as $namaKelompok => $daftarMapel) {
-            $kategori = self::kategoriMapel((string) $namaKelompok);
-            $mapelByCategory[$kategori] ??= [];
-            foreach ($daftarMapel as $kode => $nama) {
-                $mapelByCategory[$kategori][$kode] = $nama;
-            }
-        }
-
-        $urut = [];
-        foreach (self::KELOMPOK_MAPEL as $kelompok) {
-            if (array_key_exists($kelompok, $mapelByCategory)) {
-                $urut[$kelompok] = $mapelByCategory[$kelompok];
-            }
-        }
-
-        return $urut;
-    }
-
-    private static function kategoriMapel(string $kelompok): string
-    {
-        $kelompok = mb_strtolower($kelompok);
-        if (str_contains($kelompok, 'lokal')) {
-            return self::KELOMPOK_MAPEL[2];
-        }
-        if (str_contains($kelompok, 'pilihan')) {
-            return self::KELOMPOK_MAPEL[1];
-        }
-
-        return self::KELOMPOK_MAPEL[0];
     }
 }

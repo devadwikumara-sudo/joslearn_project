@@ -11,6 +11,8 @@ use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
 use App\Services\AksesGuru;
+use App\Services\RaporService;
+use App\Services\SiswaMapelService;
 use App\Support\FotoSiswa;
 use App\Support\Semester;
 use App\Support\StudentSearch;
@@ -89,6 +91,8 @@ class DataSiswaController extends Controller
             ->paginate(25)
             ->withQueryString();
         $academicMapelOptions = SekolahMapel::query()->orderBy('nama')->get(['id', 'nama', 'kode']);
+        $academicElectiveOptions = app(SiswaMapelService::class)->pilihan();
+        $siswaList->getCollection()->load(['mapelDiikuti.mapel.fase']);
         $academicYearOptions = $tahunAjaranList;
         $academicClassOptions = SekolahKelas::query()->orderBy('nama')->get(['id', 'nama', 'tingkat']);
         $oldInput = $request->hasSession()
@@ -142,6 +146,7 @@ class DataSiswaController extends Controller
             'siswaList',
             'taAktifDefaultId',
             'academicMapelOptions',
+            'academicElectiveOptions',
             'academicYearOptions',
             'academicClassOptions',
             'formOpen',
@@ -308,14 +313,26 @@ class DataSiswaController extends Controller
         ]);
     }
 
-    public function show(int $id): View
+    public function show(int $id, RaporService $raporService, SiswaMapelService $siswaMapelService): View
     {
         $siswa = $this->studentWithDetails($id);
         $academicMapelOptions = SekolahMapel::query()->orderBy('nama')->get(['id', 'nama', 'kode']);
+        $academicElectiveOptions = $siswaMapelService->pilihan();
         $academicYearOptions = SekolahTahunAjaran::query()->orderBy('nama')->get(['id', 'nama']);
         $academicClassOptions = SekolahKelas::query()->orderBy('nama')->get(['id', 'nama', 'tingkat']);
+        $academicRaporByHistory = $siswa->riwayatKelas
+            ->mapWithKeys(fn (SiswaRiwayatKelas $history): array => [
+                $history->id => $raporService->susun($siswa, $history),
+            ]);
 
-        return view('admin.siswa-detail', compact('siswa', 'academicMapelOptions', 'academicYearOptions', 'academicClassOptions'));
+        return view('admin.siswa-detail', compact(
+            'siswa',
+            'academicMapelOptions',
+            'academicElectiveOptions',
+            'academicYearOptions',
+            'academicClassOptions',
+            'academicRaporByHistory'
+        ));
     }
 
     private function studentWithDetails(int $id): SiswaBiodata
@@ -324,6 +341,7 @@ class DataSiswaController extends Controller
             'riwayatKelas' => function ($query): void {
                 $query->with(['kelas', 'tahunAjaran', 'nilai.mapel', 'kehadiran', 'ekskul'])->orderBy('tahun_ajaran_id');
             },
+            'mapelDiikuti.mapel.fase',
             'berkas',
         ])->findOrFail($id);
     }

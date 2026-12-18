@@ -9,7 +9,9 @@ use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBerkas;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
+use App\Services\SiswaMapelService;
 use App\Support\FotoSiswa;
+use App\Support\Semester;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -149,7 +151,7 @@ class FormPendataanController extends Controller
         ];
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SiswaMapelService $siswaMapelService): RedirectResponse
     {
         $data = $request->validate($this->validationRules());
         $printFilters = $request->boolean('simpan_lalu_cetak')
@@ -168,7 +170,7 @@ class FormPendataanController extends Controller
         $replacedFilePaths = [];
 
         try {
-            $siswa = DB::transaction(function () use ($request, $data, $tahunAjaran, $kelas, &$uploadedFilePaths, &$replacedFilePaths): SiswaBiodata {
+            $siswa = DB::transaction(function () use ($request, $data, $tahunAjaran, $kelas, $siswaMapelService, &$uploadedFilePaths, &$replacedFilePaths): SiswaBiodata {
                 $this->storePhotos($request, $data, null, $uploadedFilePaths, $replacedFilePaths);
                 $siswa = SiswaBiodata::create($data);
                 $this->storeAttachments($request, $siswa, $uploadedFilePaths, $replacedFilePaths);
@@ -179,6 +181,11 @@ class FormPendataanController extends Controller
                     'kelas_id' => $kelas->id,
                     'status' => $request->input('status') ?: 'Aktif',
                 ]);
+                $siswaMapelService->inisialisasi(
+                    (int) $siswa->id,
+                    $kelas->tingkat ?? Semester::tingkatDariNamaKelas((string) $kelas->nama) ?? '',
+                    (int) $tahunAjaran->id
+                );
 
                 CatatanAktivitas::create([
                     'pengguna_id' => auth()->id(),

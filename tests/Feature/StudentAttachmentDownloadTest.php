@@ -7,8 +7,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Tests\TestCase;
 
+#[RunTestsInSeparateProcesses]
 class StudentAttachmentDownloadTest extends TestCase
 {
     protected function setUp(): void
@@ -185,7 +187,7 @@ class StudentAttachmentDownloadTest extends TestCase
             'nisn' => '1234567890',
             'kelas' => 'X-1',
             'tahun_ajaran' => '2025/2026',
-            'foto_file' => UploadedFile::fake()->create('pas-foto.jpg', 100, 'image/jpeg'),
+            'foto_file' => UploadedFile::fake()->image('pas-foto.jpg'),
             'berkas' => [
                 'kk' => UploadedFile::fake()->create('kartu-keluarga.pdf', 32, 'application/pdf'),
             ],
@@ -194,7 +196,7 @@ class StudentAttachmentDownloadTest extends TestCase
         $response->assertRedirect(route('admin.data-siswa', [
             'kelas' => 'X-1',
             'tahun_ajaran' => 1,
-        ]));
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $attachment = DB::table('siswa_berkas')->where('jenis', 'kk')->first();
         $this->assertNotNull($attachment);
@@ -216,10 +218,10 @@ class StudentAttachmentDownloadTest extends TestCase
         ]);
         DB::table('sekolah_kelas')->insert(['nama' => 'X-1']);
         $photos = [
-            'foto_masuk_2x3' => UploadedFile::fake()->create('masuk-2x3.jpg', 100, 'image/jpeg'),
-            'foto_masuk_3x4' => UploadedFile::fake()->create('masuk-3x4.jpg', 100, 'image/jpeg'),
-            'foto_keluar_2x3' => UploadedFile::fake()->create('keluar-2x3.jpg', 100, 'image/jpeg'),
-            'foto_keluar_3x4' => UploadedFile::fake()->create('keluar-3x4.jpg', 100, 'image/jpeg'),
+            'foto_masuk_2x3' => UploadedFile::fake()->image('masuk-2x3.jpg'),
+            'foto_masuk_3x4' => UploadedFile::fake()->image('masuk-3x4.jpg'),
+            'foto_keluar_2x3' => UploadedFile::fake()->image('keluar-2x3.jpg'),
+            'foto_keluar_3x4' => UploadedFile::fake()->image('keluar-3x4.jpg'),
         ];
         $payload = [
             'nama_lengkap' => 'Siswa Uji',
@@ -236,7 +238,7 @@ class StudentAttachmentDownloadTest extends TestCase
         $response->assertRedirect(route('admin.data-siswa', [
             'kelas' => 'X-1',
             'tahun_ajaran' => 1,
-        ]));
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
         $siswa = DB::table('siswa_biodata')->where('nisn', '1234567890')->first();
 
         foreach (array_keys($photos) as $slot) {

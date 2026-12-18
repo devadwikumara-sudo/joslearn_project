@@ -14,7 +14,7 @@
     <style id="pp">
         @page {
             size: {{ ($paper ?? 'F4') === 'A4' ? '210mm 297mm' : '215mm 330mm' }};
-            margin: 10mm;
+            margin: {{ ($paper ?? 'F4') === 'A4' ? '12mm 15mm' : '10mm' }};
         }
     </style>
 
@@ -1053,7 +1053,10 @@
             color: #111111;
             border-top: 0;
             padding: 18pt 32pt 20pt 44pt;
+            font-size: 11px;
+            line-height: 1.25;
         }
+        .capaian tr { page-break-inside: avoid; }
         .capaian::before,
         .capaian::after {
             display: none;
@@ -1107,7 +1110,7 @@
             border: 0.75pt solid #8db4e2;
             border-radius: 0;
             border-spacing: 0;
-            font-size: 9.6pt;
+            font-size: 11px;
             margin: 4pt 0;
             overflow: visible;
         }
@@ -1118,7 +1121,7 @@
         .capaian .lt td {
             border: 0.75pt solid #8db4e2;
             color: #111111;
-            padding: 2.5pt 4pt;
+            padding: 2px 4px;
             text-align: center;
             letter-spacing: 0;
         }
@@ -1160,6 +1163,26 @@
         .capaian-ket span {
             display: inline-block;
             padding-left: 16px;
+        }
+        .rapor-missing {
+            margin: 0 0 5px;
+            padding: 5px 7px;
+            border: 1px solid #f59e0b;
+            background: #fffbeb;
+            color: #92400e;
+            font-size: 10px;
+            line-height: 1.25;
+        }
+        .nilai-belum-diinput {
+            color: #92400e;
+            background: #fef3c7;
+            font-weight: 700;
+        }
+        .rapor-incomplete {
+            display: block;
+            color: #92400e;
+            font-size: 9px;
+            font-weight: 700;
         }
         .capaian .kk-table {
             margin: 4px 0 14px;
@@ -1301,9 +1324,9 @@
         body.paper-a4 .capaian-title span { font-size: 11.5pt; }
         body.paper-a4 .capaian-fh { font-size: 9.2pt; margin: 6pt 0 3pt; padding: 2pt 0; }
         body.paper-a4 .capaian .fr { font-size: 9.2pt; padding: 0.8pt 0; }
-        body.paper-a4 .capaian .lt { font-size: 8.2pt; margin: 3pt 0; }
+        body.paper-a4 .capaian .lt { font-size: 11px; margin: 3px 0; }
         body.paper-a4 .capaian .lt th,
-        body.paper-a4 .capaian .lt td { padding: 1.8pt 3.5pt; }
+        body.paper-a4 .capaian .lt td { padding: 2px 4px; }
         body.paper-a4 .capaian .kk-table { margin: 3pt 0 6pt; }
         body.paper-a4 .capaian .kk-table td.kk-desc { height: 58pt; padding: 3pt 5pt; line-height: 1.28; }
         body.paper-a4 .kenaikan-keputusan,
@@ -1484,7 +1507,7 @@ function closePdfPreview() {
 }
 
 function changePaper(size) {
-    document.getElementById('pp').textContent = '@page { size: ' + (size === 'A4' ? '210mm 297mm' : '215mm 330mm') + '; margin: 10mm; }';
+    document.getElementById('pp').textContent = '@page { size: ' + (size === 'A4' ? '210mm 297mm' : '215mm 330mm') + '; margin: ' + (size === 'A4' ? '12mm 15mm' : '10mm') + '; }';
     document.getElementById('form-paper').value = size;
     document.body.classList.remove('paper-a4', 'paper-f4');
     document.body.classList.add('paper-' + size.toLowerCase());

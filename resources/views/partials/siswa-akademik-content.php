@@ -9,8 +9,10 @@
     $academicManagePermissions = $academicManagePermissions ?? [];
     $canManageAcademicRecords = $canManageAcademicRecords ?? false;
     $academicMapelOptions = $academicMapelOptions ?? collect();
+    $academicElectiveOptions = $academicElectiveOptions ?? collect();
     $academicYearOptions = $academicYearOptions ?? collect();
     $academicClassOptions = $academicClassOptions ?? collect();
+    $academicRaporByHistory = $academicRaporByHistory ?? collect();
     $academicGrades = ['X', 'XI', 'XII'];
     $academicTerms = ['Ganjil', 'Genap'];
 @endphp
@@ -26,6 +28,18 @@
     .academic-record-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
     .academic-record-actions form{margin:0}
     .academic-record-empty{margin:0;color:var(--mu);font-size:12px;font-style:italic}
+    .academic-report-warning{margin:0 0 8px;padding:8px 10px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;color:#92400e;font-size:12px}
+    .academic-report-missing,.academic-record-section .rapor-missing{margin:0 0 8px;color:#92400e;font-size:12px;font-weight:600}
+    .academic-report-table{width:100%;border-collapse:collapse;font-size:12px}
+    .academic-report-table th,.academic-report-table td{padding:5px 7px;border:1px solid #e2e8f0;text-align:center}
+    .academic-report-table th{background:#f8fafc}
+    .academic-report-table .gh td,.academic-report-table .summary-row td{background:#e2e8f0;font-weight:700}
+    .academic-report-table td:nth-child(2){text-align:left}
+    .academic-report-missing-cell,.academic-record-section .nilai-belum-diinput{display:inline-block;padding:2px 4px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700}
+    .academic-record-section .rapor-incomplete{display:block;color:#92400e;font-size:10px;font-weight:700}
+    .academic-elective-form{display:grid;gap:10px;padding:12px;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb}
+    .academic-elective-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px}
+    .academic-elective-options label{display:flex;align-items:flex-start;gap:6px;color:#334155;font-size:12px}
     .academic-record-dialog{width:min(580px,calc(100% - 24px));max-height:90vh;padding:0;border:1.5px solid var(--admin-border);border-radius:18px;background:#fff;color:var(--admin-text);box-shadow:0 20px 40px -10px rgba(9,24,43,0.4)}
     .academic-record-dialog::backdrop{background:rgba(9,24,43,0.65);backdrop-filter:blur(6px)}
     .academic-record-dialog form{display:grid;gap:14px;padding:22px}
@@ -210,6 +224,63 @@
             </table>
         </div>
     </section>
+
+    @foreach($academicHistories as $history)
+        @php
+            $historyGrade = $history->kelas?->tingkat ?? \App\Support\Semester::tingkatDariNamaKelas($history->kelas?->nama ?? '');
+            $currentYearElectives = $siswa->mapelDiikuti
+                ->where('tahun_ajaran_id', $history->tahun_ajaran_id)
+                ->filter(fn ($assignment) => $assignment->diampu_ganjil || $assignment->diampu_genap)
+                ->filter(fn ($assignment) => $assignment->mapel?->fase
+                    ->contains(fn ($phaseSubject) => $phaseSubject->fase === 'F' && $phaseSubject->kategori === 'pilihan'));
+            $selectedElectiveIds = $currentYearElectives->pluck('mapel_id')->map(fn ($id) => (int) $id)->all();
+            $raporHistory = $academicRaporByHistory->get($history->id);
+        @endphp
+
+        @if($canManageAcademicRecords && in_array($historyGrade, ['XI', 'XII'], true))
+            <section class="academic-record-section">
+                <h4>Mapel Pilihan Fase F Kelas {{ $historyGrade }} · {{ $history->tahunAjaran?->nama ?? 'Tahun ajaran tidak tersedia' }}</h4>
+                <form method="POST" action="{{ route('siswa.akademik.pilihan', $siswa->id) }}" class="academic-elective-form">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="tahun_ajaran_id" value="{{ $history->tahun_ajaran_id }}">
+                    <input type="hidden" name="tingkat" value="{{ $historyGrade }}">
+                    <div class="academic-elective-options">
+                        @foreach($academicElectiveOptions as $elective)
+                            <label>
+                                <input type="checkbox" name="mapel_pilihan[]" value="{{ $elective->mapel_id }}"
+                                    @checked(in_array((int) $elective->mapel_id, $selectedElectiveIds, true))>
+                                <span>{{ $elective->mapel?->nama }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="academic-record-empty">Mapel yang sudah memiliki nilai tidak dapat dihapus. Pilihan XI disalin otomatis ke XII, lalu admin dapat menyesuaikannya.</p>
+                    <div><button type="submit" class="btn a">Simpan Mapel Pilihan</button></div>
+                </form>
+            </section>
+        @endif
+
+        @if($raporHistory)
+            <section class="academic-record-section">
+                <h4>Preview Rapor · {{ $history->tahunAjaran?->nama ?? 'Tahun ajaran tidak tersedia' }} · {{ $history->kelas?->nama ?? 'Kelas tidak tersedia' }}</h4>
+                @include('rapor._laporan', [
+                    'siswa' => $siswa,
+                    'sekolah' => (object) [],
+                    'riwayatKelas' => $history,
+                    'taNama' => $history->tahunAjaran?->nama ?? 'Tahun ajaran tidak tersedia',
+                    'filterSem' => 'Semua',
+                    'rapor' => $raporHistory,
+                    'slotSemesters' => ['Ganjil', 'Genap'],
+                    'emptySemesters' => [],
+                    'optNilai' => true,
+                    'optHadir' => false,
+                    'optEkskul' => false,
+                    'optNaik' => false,
+                    'adminPreview' => true,
+                ])
+            </section>
+        @endif
+    @endforeach
 
     <dialog class="academic-record-dialog">
         <form method="POST" data-academic-form>

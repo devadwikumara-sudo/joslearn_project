@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\PdfCetakController;
+use App\Http\Controllers\Api\BiodataApiController;
 use App\Models\Auth\AkunSiswa;
 use App\Models\Auth\Pengguna;
-use App\Http\Controllers\Api\BiodataApiController;
-use App\Http\Controllers\Admin\PdfCetakController;
 use App\Models\SiswaBiodata;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
@@ -31,6 +31,8 @@ class ApiSiswaAksesTest extends TestCase
         'siswa_ekskul',
         'siswa_kehadiran',
         'siswa_nilai',
+        'siswa_mapel',
+        'mapel_fase',
         'sekolah_mapel_per_tingkat',
         'sekolah_mapel',
         'sekolah_pengaturan',
@@ -173,6 +175,25 @@ class ApiSiswaAksesTest extends TestCase
             $table->unsignedBigInteger('mapel_id');
             $table->string('kelompok_mapel');
             $table->unsignedInteger('urutan')->default(0);
+        });
+        Schema::create('mapel_fase', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('mapel_id');
+            $table->string('fase');
+            $table->string('kategori');
+            $table->unsignedSmallInteger('urutan');
+            $table->decimal('kktp', 5, 2);
+            $table->unique(['mapel_id', 'fase']);
+        });
+        Schema::create('siswa_mapel', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('siswa_id');
+            $table->unsignedBigInteger('mapel_id');
+            $table->unsignedBigInteger('tahun_ajaran_id');
+            $table->boolean('diampu_ganjil')->default(false);
+            $table->boolean('diampu_genap')->default(false);
+            $table->timestamps();
+            $table->unique(['siswa_id', 'mapel_id', 'tahun_ajaran_id']);
         });
 
         Schema::create('siswa_nilai', function (Blueprint $table): void {
@@ -786,6 +807,18 @@ class ApiSiswaAksesTest extends TestCase
             ['id' => 1, 'siswa_id' => $ownStudentId, 'tahun_ajaran_id' => 1, 'kelas_id' => 1, 'status' => 'Aktif'],
             ['id' => 2, 'siswa_id' => $ownStudentId, 'tahun_ajaran_id' => 2, 'kelas_id' => 1, 'status' => 'Aktif'],
             ['id' => 3, 'siswa_id' => $otherStudentId, 'tahun_ajaran_id' => 1, 'kelas_id' => 1, 'status' => 'Aktif'],
+        ]);
+        DB::table('mapel_fase')->insert([
+            'mapel_id' => 1,
+            'fase' => 'E',
+            'kategori' => 'wajib',
+            'urutan' => 1,
+            'kktp' => 75,
+        ]);
+        DB::table('siswa_mapel')->insert([
+            ['siswa_id' => $ownStudentId, 'mapel_id' => 1, 'tahun_ajaran_id' => 1, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => $ownStudentId, 'mapel_id' => 1, 'tahun_ajaran_id' => 2, 'diampu_ganjil' => true, 'diampu_genap' => true],
+            ['siswa_id' => $otherStudentId, 'mapel_id' => 1, 'tahun_ajaran_id' => 1, 'diampu_ganjil' => true, 'diampu_genap' => true],
         ]);
         DB::table('siswa_nilai')->insert([
             ['riwayat_kelas_id' => 1, 'semester' => 'Ganjil', 'mapel_id' => 1, 'nilai_angka' => 88],

@@ -11,6 +11,8 @@ use App\Models\SekolahTahunAjaran;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
 use App\Services\AksesGuru;
+use App\Services\SiswaMapelService;
+use App\Support\Semester;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
@@ -68,6 +70,28 @@ class KenaikanKelasController extends Controller
         $taBerikutnya = (count($parts) === 2 && is_numeric($parts[0]))
             ? ((int) $parts[0] + 1).'/'.((int) $parts[1] + 1)
             : '2025/2026';
+        $pilihanMapelFase = app(SiswaMapelService::class)->pilihan();
+        $taTujuanId = SekolahTahunAjaran::query()->where('nama', $taBerikutnya)->value('id');
+        $mapelPilihanByStudent = collect();
+        if ($taTujuanId !== null) {
+            $mapelPilihanByStudent = DB::table('siswa_mapel as enrollment')
+                ->join('mapel_fase as phase_subject', function ($join): void {
+                    $join->on('phase_subject.mapel_id', '=', 'enrollment.mapel_id')
+                        ->where('phase_subject.fase', '=', 'F')
+                        ->where('phase_subject.kategori', '=', 'pilihan');
+                })
+                ->where('enrollment.tahun_ajaran_id', $taTujuanId)
+                ->where(function ($query): void {
+                    $query->where('enrollment.diampu_ganjil', true)
+                        ->orWhere('enrollment.diampu_genap', true);
+                })
+                ->get(['enrollment.siswa_id', 'enrollment.mapel_id'])
+                ->groupBy('siswa_id')
+                ->map(fn (Collection $rows): array => $rows
+                    ->pluck('mapel_id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->all());
+        }
 
         $kelasTujuanList = SekolahKelas::pluck('nama')->toArray();
         if ($isAdmin && empty($kelasTujuanList)) {
@@ -319,7 +343,9 @@ class KenaikanKelasController extends Controller
             'isAdmin',
             'tahunAjaranList',
             'siswaAktif',
-            'riwayatMutasi'
+            'riwayatMutasi',
+            'pilihanMapelFase',
+            'mapelPilihanByStudent'
         ));
     }
 
@@ -332,7 +358,7 @@ class KenaikanKelasController extends Controller
         }
     }
 
-    public function proses(Request $request, AksesGuru $aksesGuru): RedirectResponse
+    public function proses(Request $request, AksesGuru $aksesGuru, SiswaMapelService $siswaMapelService): RedirectResponse
     {
         $validated = $request->validate([
             'kelas_asal' => 'required|string|max:100',
@@ -340,10 +366,14 @@ class KenaikanKelasController extends Controller
             'keputusan.*' => 'required|in:Naik,Tinggal,Lulus,Keluar',
             'kelas_tujuan' => 'sometimes|array',
             'kelas_tujuan.*' => 'nullable|string|max:100',
+            'mapel_pilihan' => 'sometimes|array',
+            'mapel_pilihan.*' => 'sometimes|array',
+            'mapel_pilihan.*.*' => 'required|integer|distinct',
         ]);
 
         $pengguna = $request->user();
         $isAdmin = $pengguna->peran === 'admin';
+        abort_if(! $isAdmin && array_key_exists('mapel_pilihan', $validated), 403, 'Hanya admin yang dapat menentukan mapel pilihan.');
         $taAktifObj = $isAdmin
             ? SekolahTahunAjaran::where('nama', $request->input('ta_aktif'))->first()
                 ?? SekolahTahunAjaran::where('sedang_berjalan', 1)->first()
@@ -503,7 +533,11 @@ class KenaikanKelasController extends Controller
                         (int) $tujuanKelas->id,
                         $taBaru,
                         $riwayatBaruIds,
-                        $dataSebelumnya
+                        $dataSebelumnya,
+                        $siswaMapelService,
+                        $tingkatAsal,
+                        $taAktifId,
+                        array_map('intval', $validated['mapel_pilihan'][$siswaId] ?? [])
                     );
                     if ($aksi === 'Naik') {
                         $naikCount++;
@@ -619,8 +653,10 @@ class KenaikanKelasController extends Controller
                         'nama_wali_kelas' => $b['nama_wali_kelas'],
                         'nip_wali_kelas' => $b['nip_wali_kelas'],
                     ]);
+                } elseif (($b['type'] ?? null) === 'siswa_mapel_tujuan_sebelumnya') {
+                    $this->pulihkanMapelSiswa($b);
                 }
-                if (isset($b['siswa_id'])) {
+                if (($b['type'] ?? null) === 'riwayat_lama' && isset($b['siswa_id'])) {
                     SiswaBiodata::where('id', $b['siswa_id'])->update([
                         'tahun_lulus' => $b['siswa_tahun_lulus'],
                         'alasan_keluar' => $b['siswa_alasan_keluar'],
@@ -707,6 +743,13 @@ class KenaikanKelasController extends Controller
                 ->where('siswa_id', $siswaId)
                 ->lockForUpdate()
                 ->get();
+            foreach ($dataSebelumnya as $entry) {
+                if (is_array($entry)
+                    && ($entry['type'] ?? null) === 'siswa_mapel_tujuan_sebelumnya'
+                    && (int) ($entry['siswa_id'] ?? 0) === $siswaId) {
+                    $this->pulihkanMapelSiswa($entry);
+                }
+            }
 
             if ($riwayatSumber->trashed()) {
                 $riwayatSumber->restore();
@@ -761,6 +804,8 @@ class KenaikanKelasController extends Controller
                         && (int) ($entry['id'] ?? 0) === (int) $snapshotSumber['id'])
                     && ! (($entry['type'] ?? null) === 'riwayat_tujuan_sebelumnya'
                         && in_array((int) ($entry['id'] ?? 0), $riwayatTujuanLamaIds, true))
+                    && ! (($entry['type'] ?? null) === 'siswa_mapel_tujuan_sebelumnya'
+                        && (int) ($entry['siswa_id'] ?? 0) === $siswaId)
             ));
             $riwayatBaruTersisa = array_values(array_filter(
                 $riwayatBaru,
@@ -841,7 +886,11 @@ class KenaikanKelasController extends Controller
         int $kelasTujuanId,
         SekolahTahunAjaran $tahunAjaranTujuan,
         array &$riwayatBaruIds,
-        array &$dataSebelumnya
+        array &$dataSebelumnya,
+        SiswaMapelService $siswaMapelService,
+        string $tingkatAsal,
+        int $tahunAsalId,
+        array $pilihanMapelIds
     ): void {
         $riwayatTujuan = SiswaRiwayatKelas::where('siswa_id', $siswaId)
             ->where('tahun_ajaran_id', $tahunAjaranTujuan->id)
@@ -865,6 +914,18 @@ class KenaikanKelasController extends Controller
             ->where('kelas_id', $kelasTujuanId)
             ->first();
 
+        $dataSebelumnya[] = [
+            'type' => 'siswa_mapel_tujuan_sebelumnya',
+            'siswa_id' => $siswaId,
+            'tahun_ajaran_id' => $tahunAjaranTujuan->id,
+            'assignments' => DB::table('siswa_mapel')
+                ->where('siswa_id', $siswaId)
+                ->where('tahun_ajaran_id', $tahunAjaranTujuan->id)
+                ->get(['mapel_id', 'diampu_ganjil', 'diampu_genap'])
+                ->map(fn (object $assignment): array => (array) $assignment)
+                ->all(),
+        ];
+
         $data = [
             'kelas_id' => $kelasTujuanId,
             'status' => 'Aktif',
@@ -882,6 +943,53 @@ class KenaikanKelasController extends Controller
             ]);
             $riwayatBaruIds[] = $riwayatTujuan->id;
         }
+
+        $tingkatTujuan = $this->tingkatKelas(
+            (string) SekolahKelas::query()->whereKey($kelasTujuanId)->value('nama')
+        );
+        if ($tingkatAsal === 'X' && $tingkatTujuan === 'XI') {
+            $siswaMapelService->inisialisasi(
+                $siswaId,
+                'XI',
+                (int) $tahunAjaranTujuan->id,
+                $pilihanMapelIds
+            );
+        } elseif ($tingkatTujuan !== null) {
+            $siswaMapelService->inisialisasi(
+                $siswaId,
+                $tingkatTujuan,
+                (int) $tahunAjaranTujuan->id
+            );
+            $siswaMapelService->salinKeTahunBerikutnya(
+                $siswaId,
+                $tahunAsalId,
+                (int) $tahunAjaranTujuan->id
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function pulihkanMapelSiswa(array $snapshot): void
+    {
+        DB::table('siswa_mapel')
+            ->where('siswa_id', $snapshot['siswa_id'])
+            ->where('tahun_ajaran_id', $snapshot['tahun_ajaran_id'])
+            ->delete();
+
+        $assignments = array_map(
+            static fn (array $assignment): array => $assignment + [
+                'siswa_id' => $snapshot['siswa_id'],
+                'tahun_ajaran_id' => $snapshot['tahun_ajaran_id'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            $snapshot['assignments'] ?? []
+        );
+        if ($assignments !== []) {
+            DB::table('siswa_mapel')->insert($assignments);
+        }
     }
 
     private function tahunAjaranBerikutnya(string $tahunAjaran): string
@@ -895,10 +1003,6 @@ class KenaikanKelasController extends Controller
 
     private function tingkatKelas(string $namaKelas): ?string
     {
-        if (preg_match('/^(X|XI|XII)-.+$/', trim($namaKelas), $matches) !== 1) {
-            return null;
-        }
-
-        return $matches[1];
+        return Semester::tingkatDariNamaKelas($namaKelas);
     }
 }

@@ -11,14 +11,14 @@
     <meta charset="utf-8">
     <title>Buku Induk Peserta Didik — JosBook</title>
     <style>
-        @page { margin: 10mm; }
+        @page { margin: 12mm 15mm; }
 
         body {
             margin: 0;
             padding: 0;
             font-family: 'DejaVu Sans', sans-serif;
-            font-size: 9px;
-            line-height: 1.35;
+            font-size: 11px;
+            line-height: 1.25;
             color: #0f172a;
         }
 
@@ -40,6 +40,7 @@
         /* Halaman */
         .pg { page-break-after: always; }
         .pg:last-child { page-break-after: auto; }
+        tr { page-break-inside: avoid; }
 
         .dc {
             padding: 14px 22px 6px;
@@ -231,7 +232,7 @@
         .reg-catatan-lines { margin-top:6pt; }
         .reg-catatan-line { border-bottom:0.75pt solid #111111; height:15pt; line-height:15pt; font-size:9.3pt; }
 
-        .capaian { font-family:'DejaVu Sans',sans-serif; color:#111111; border-top:0; padding:18pt 32pt 20pt 44pt; }
+        .capaian { font-family:'DejaVu Sans',sans-serif; color:#111111; border-top:0; padding:18pt 32pt 20pt 44pt; font-size:11px; line-height:1.25; }
         .capaian-title { text-align:left; padding-left:0; font-size:12.2pt; font-weight:bold; line-height:1.38; margin-bottom:12pt; }
         .capaian-title span { display:block; margin-top:2pt; padding-left:18pt; font-size:12.2pt; }
         .capaian-fh { background:#ffffff; color:#111111; border:0; padding:5pt 0 3pt; margin:9pt 0 4pt; font-size:9.8pt; font-weight:bold; }
@@ -241,9 +242,13 @@
         .capaian .fr > span:nth-child(2) { width:112pt; }
         .capaian .fr .c { width:8pt; }
         .capaian .fr .v { width:auto; border:0; font-weight:normal; color:#111111; }
-        .capaian .lt { border:0.75pt solid #8db4e2; border-collapse:collapse; border-radius:0; font-size:9pt; margin:4pt 0; width:100%; }
+        .capaian .lt { border:0.75pt solid #8db4e2; border-collapse:collapse; border-radius:0; font-size:11px; margin:4pt 0; width:100%; }
         .capaian .lt.lt-blue-head { width:100%; }
-        .capaian .lt th, .capaian .lt td { border:0.75pt solid #8db4e2; color:#111111; padding:2.5pt 4pt; text-align:center; }
+        .capaian .lt th, .capaian .lt td { border:0.75pt solid #8db4e2; color:#111111; padding:2px 4px; text-align:center; }
+        .capaian tr { page-break-inside:avoid; }
+        .rapor-missing { margin:0 0 5px; padding:5px 7px; border:1px solid #f59e0b; background:#fffbeb; color:#92400e; font-size:10px; line-height:1.25; }
+        .nilai-belum-diinput { color:#92400e; background:#fef3c7; font-weight:700; }
+        .rapor-incomplete { display:block; color:#92400e; font-size:9px; font-weight:700; }
         .capaian .lt td.l { text-align:left; }
         .capaian .lt.lt-intra thead th { background:#ffffff; color:#111111; font-weight:bold; }
         .capaian .lt.lt-blue-head thead th, .capaian .lt.kk-table thead th { background:#dce6f1; color:#111111; font-weight:bold; }
@@ -293,9 +298,9 @@
         body.paper-a4 .capaian-title span { font-size: 11.2pt; }
         body.paper-a4 .capaian-fh { font-size: 9pt; margin: 6pt 0 3pt; padding: 2pt 0; }
         body.paper-a4 .capaian .fr { font-size: 9pt; padding: 0.8pt 0; }
-        body.paper-a4 .capaian .lt { font-size: 8pt; margin: 3pt 0; }
+        body.paper-a4 .capaian .lt { font-size: 11px; margin: 3px 0; }
         body.paper-a4 .capaian .lt th,
-        body.paper-a4 .capaian .lt td { padding: 1.8pt 3.5pt; }
+        body.paper-a4 .capaian .lt td { padding: 2px 4px; }
         body.paper-a4 .capaian .kk-table { margin: 3pt 0 6pt; }
         body.paper-a4 .capaian .kk-table td.kk-desc { height: 40pt; padding: 3pt 5pt; line-height: 1.25; }
         body.paper-a4 .kenaikan-keputusan,
@@ -309,7 +314,11 @@
 
     @php $adaKonten = false; @endphp
 
-    @if(!empty($showCover) && !empty($coverKelasList))
+    @if(!empty($showCover)
+        && !empty($coverKelasList)
+        && ((!empty($optBio) && empty($optNilai) && empty($optHadir) && empty($optEkskul) && empty($optNaik))
+            || (!empty($optBio) && !empty($optNilai) && !empty($optHadir) && !empty($optEkskul)
+                && (!empty($optNaik) || !empty($coverRequestedAll)))))
         @php $cov = $coverKelasList[0]; @endphp
         @include('pdf.cover', [
             'sekolah' => $sekolah,
@@ -338,22 +347,16 @@
         {{-- Laporan Capaian Pembelajaran (nilai, kokurikuler, ekskul, kehadiran, kenaikan) --}}
         @if(!empty($optNilai) || !empty($optHadir) || !empty($optEkskul) || !empty($optNaik))
             @foreach($riwayatList as $rk)
-                @include('pdf.capaian', [
+                @include('rapor._laporan', [
                     'siswa'           => $s,
                     'sekolah'         => $sekolah,
                     'riwayatKelas'    => $rk['riwayatKelas'],
                     'kelasTujuanNama' => $rk['kelasTujuanNama'] ?? null,
                     'taNama'          => $rk['taNama'],
-                    'kktp'            => $kktp ?? 75,
                     'filterSem'       => $reportFilterSem ?? 'Semua',
-                    'nilaiMap'        => $rk['nilaiMap'] ?? [],
-                    'kokurMap'        => $rk['kokurMap'] ?? [],
-                    'ekskulList'      => $rk['ekskulList'] ?? [],
-                    'hadirMap'        => $rk['hadirMap'] ?? [],
+                    'rapor'           => $rk['rapor'] ?? [],
                     'waliKelasNama'   => $rk['waliKelasNama'] ?? null,
                     'waliKelasNip'    => $rk['waliKelasNip'] ?? null,
-                    'nextKelasMap'    => $nextKelasMap ?? [],
-                    'tingkatMapel'    => $tingkatMapel ?? null,
                     'optNilai'        => $optNilai,
                     'optHadir'        => $optHadir,
                     'optEkskul'       => $optEkskul,

@@ -6,10 +6,18 @@ use App\Http\Controllers\Api\NilaiApiController;
 use App\Models\SekolahKelas;
 use App\Models\SiswaBiodata;
 use App\Models\SiswaRiwayatKelas;
+use App\Support\Semester;
 use Tests\TestCase;
 
 class PdfSemesterNumberTest extends TestCase
 {
+    public function test_grade_is_inferred_from_class_label_without_matching_xi_or_xii_as_x(): void
+    {
+        $this->assertSame('X', Semester::tingkatDariNamaKelas('X-3'));
+        $this->assertSame('XI', Semester::tingkatDariNamaKelas('XI-2'));
+        $this->assertSame('XII', Semester::tingkatDariNamaKelas('XII-1'));
+    }
+
     public function test_active_history_is_used_for_cover_instead_of_latest_old_grade(): void
     {
         $kelasX = new SekolahKelas(['nama' => 'X-1', 'tingkat' => 'X']);
@@ -47,7 +55,7 @@ class PdfSemesterNumberTest extends TestCase
         $html = view('pdf.dokumen', [
             'sekolah' => (object) [],
             'kktp' => 75,
-            'optBio' => false,
+            'optBio' => true,
             'optNilai' => false,
             'optHadir' => false,
             'optEkskul' => false,
@@ -215,7 +223,7 @@ class PdfSemesterNumberTest extends TestCase
     public function test_download_year_range_infers_missing_years_from_the_latest_grade(): void
     {
         $years = NilaiApiController::tahunAjaranUnduhan(
-            new \App\Models\SiswaBiodata,
+            new SiswaBiodata,
             [[
                 'tahun_ajaran' => '2026/2027',
                 'kelas' => 'XII-1',
@@ -245,18 +253,14 @@ class PdfSemesterNumberTest extends TestCase
             'sekolah' => (object) [],
             'riwayatKelas' => $history,
             'taNama' => '2025/2026',
-            'nilaiMap' => [
-                'Ganjil' => [],
-                'Genap' => [],
+            'rapor' => [
+                'identitas' => ['tingkat' => 'XII', 'kelas' => 'XII-1'],
+                'kelompok_mapel' => [],
+                'semester' => [],
+                'peringatan' => [],
+                'jumlah_mapel_belum_diinput' => 0,
+                'daftar_mapel_belum_diinput' => [],
             ],
-            'kokurMap' => ['Ganjil' => null, 'Genap' => null],
-            'ekskulList' => [],
-            'hadirMap' => [
-                'Ganjil' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-                'Genap' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-            ],
-            'nextKelasMap' => [],
-            'tingkatMapel' => null,
             'emptySemesters' => ['Ganjil', 'Genap'],
             'slotSemesters' => ['Ganjil', 'Genap'],
             'optNilai' => true,
@@ -281,10 +285,10 @@ class PdfSemesterNumberTest extends TestCase
         foreach ([
             ['X-1', 'X', 'Ganjil', 1],
             ['X-1', 'X', 'Genap', 2],
-            ['XI-1', 'XI', 'Ganjil', 1],
-            ['XI-1', 'XI', 'Genap', 2],
-            ['XII-1', 'XII', 'Ganjil', 1],
-            ['XII-1', 'XII', 'Genap', 2],
+            ['XI-1', 'XI', 'Ganjil', 3],
+            ['XI-1', 'XI', 'Genap', 4],
+            ['XII-1', 'XII', 'Ganjil', 5],
+            ['XII-1', 'XII', 'Genap', 6],
         ] as [$className, $grade, $term, $semesterNumber]) {
             $history = new SiswaRiwayatKelas;
             $history->setRelation('kelas', new SekolahKelas([
@@ -298,24 +302,37 @@ class PdfSemesterNumberTest extends TestCase
                 'riwayatKelas' => $history,
                 'taNama' => '2025/2026',
                 'filterSem' => $term,
-                'nilaiMap' => [
-                    'Ganjil' => ['mtk' => 81],
-                    'Genap' => ['mtk' => 92],
+                'rapor' => [
+                    'identitas' => ['tingkat' => $grade, 'kelas' => $className],
+                    'kelompok_mapel' => [
+                        'I. Mata Pelajaran Wajib' => [[
+                            'nama' => 'Matematika',
+                            'kktp' => 75,
+                            'semester' => [
+                                'Ganjil' => ['status' => 'nilai', 'tampilan' => '81'],
+                                'Genap' => ['status' => 'nilai', 'tampilan' => '92'],
+                            ],
+                        ]],
+                        'II. Mata Pelajaran Pilihan' => [],
+                        'III. Muatan Lokal' => [],
+                    ],
+                    'semester' => [
+                        'Ganjil' => ['rata_rata_format' => '81,00', 'belum_lengkap' => false],
+                        'Genap' => ['rata_rata_format' => '92,00', 'belum_lengkap' => false],
+                    ],
+                    'peringatan' => [],
+                    'jumlah_mapel_belum_diinput' => 0,
+                    'daftar_mapel_belum_diinput' => [],
                 ],
-                'kokurMap' => ['Ganjil' => null, 'Genap' => null],
-                'ekskulList' => [],
-                'hadirMap' => [
-                    'Ganjil' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-                    'Genap' => ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
-                ],
-                'nextKelasMap' => [],
                 'optNilai' => true,
                 'optHadir' => false,
                 'optEkskul' => false,
                 'optNaik' => false,
             ])->render();
 
-            $this->assertStringContainsString('Semester '.$semesterNumber, $html);
+            $globalSemesterNumber = Semester::nomor($grade, $term);
+            $this->assertSame($globalSemesterNumber, $semesterNumber);
+            $this->assertStringContainsString('Semester '.$globalSemesterNumber, $html);
             $this->assertStringContainsString($term === 'Ganjil' ? '81' : '92', $html);
             $this->assertStringNotContainsString($term === 'Ganjil' ? '>92<' : '>81<', $html);
         }

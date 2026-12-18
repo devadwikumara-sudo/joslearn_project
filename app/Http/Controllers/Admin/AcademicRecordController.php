@@ -12,6 +12,7 @@ use App\Models\SiswaKehadiran;
 use App\Models\SiswaNilai;
 use App\Models\SiswaRiwayatKelas;
 use App\Services\AcademicRecordAccess;
+use App\Services\SiswaMapelService;
 use App\Support\Semester;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,42 @@ class AcademicRecordController extends Controller
         });
 
         return back()->with('success', 'Data akademik berhasil ditambahkan.');
+    }
+
+    public function simpanPilihanMapel(Request $request, SiswaBiodata $siswa, SiswaMapelService $siswaMapelService): RedirectResponse
+    {
+        abort_unless($request->user()?->peran === 'admin', 403, 'Hanya admin yang dapat mengubah mapel pilihan siswa.');
+        $validated = $request->validate([
+            'tahun_ajaran_id' => ['required', 'integer', 'exists:sekolah_tahun_ajaran,id'],
+            'tingkat' => ['required', 'in:XI,XII'],
+            'mapel_pilihan' => ['sometimes', 'array'],
+            'mapel_pilihan.*' => ['required', 'integer', 'distinct'],
+        ]);
+        $history = $siswa->riwayatKelas()
+            ->where('tahun_ajaran_id', $validated['tahun_ajaran_id'])
+            ->whereHas('kelas', fn ($query) => $query->where('tingkat', $validated['tingkat']))
+            ->firstOrFail();
+        $selectedMapelIds = array_map('intval', $validated['mapel_pilihan'] ?? []);
+
+        DB::transaction(function () use ($request, $siswa, $history, $selectedMapelIds, $siswaMapelService, $validated): void {
+            $siswaMapelService->simpanPilihan(
+                (int) $siswa->id,
+                (int) $history->tahun_ajaran_id,
+                $selectedMapelIds,
+                $validated['tingkat']
+            );
+            CatatanAktivitas::create([
+                'pengguna_id' => $request->user()->id,
+                'peran' => $request->user()->peran,
+                'aksi' => 'ubah_mapel_pilihan',
+                'keterangan' => 'Memperbarui mapel pilihan siswa #'.$siswa->id.' untuk tahun ajaran #'.$history->tahun_ajaran_id.'.',
+                'objek_tipe' => 'siswa_mapel',
+                'objek_id' => (int) $siswa->id,
+                'alamat_ip' => $request->ip(),
+            ]);
+        });
+
+        return back()->with('success', 'Mapel pilihan siswa berhasil disimpan.');
     }
 
     public function update(Request $request, SiswaBiodata $siswa, string $jenis, int $record, AcademicRecordAccess $access): RedirectResponse
@@ -205,12 +242,19 @@ class AcademicRecordController extends Controller
             ]);
         }
 
-        return SiswaRiwayatKelas::query()->create([
+        $history = SiswaRiwayatKelas::query()->create([
             'siswa_id' => $siswa->id,
             'tahun_ajaran_id' => $options['tahun_ajaran_id'],
             'kelas_id' => $class->id,
             'status' => 'Aktif',
         ]);
+        app(SiswaMapelService::class)->inisialisasi(
+            (int) $siswa->id,
+            (string) $classGrade,
+            (int) $options['tahun_ajaran_id']
+        );
+
+        return $history;
     }
 
     private function recordHistoryActivity(Pengguna $user, SiswaBiodata $siswa, SiswaRiwayatKelas $history, int $classId): void

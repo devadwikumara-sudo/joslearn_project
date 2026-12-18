@@ -19,7 +19,9 @@ use App\Models\SiswaRiwayatKelas;
 use App\Services\AksesGuru;
 use App\Services\ImportDictionaryService;
 use App\Services\PencocokSiswa;
+use App\Services\SiswaMapelService;
 use App\Support\Semester;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -1136,6 +1138,11 @@ class ImportBatchController extends Controller
                 'kelas_id' => $kelas->id,
                 'status' => 'Aktif',
             ]);
+            app(SiswaMapelService::class)->inisialisasi(
+                $siswaId,
+                $kelas->tingkat ?? Semester::tingkatDariNamaKelas((string) $kelas->nama) ?? '',
+                $taId
+            );
 
             return ['history' => $riwayat, 'created' => true, 'error' => null];
         } elseif ($kelas && (int) $riwayat->kelas_id !== (int) $kelas->id) {
@@ -1606,6 +1613,11 @@ class ImportBatchController extends Controller
                             'kelas_id' => $kelas->id,
                             'status' => $statusSiswa,
                         ]);
+                        app(SiswaMapelService::class)->inisialisasi(
+                            (int) $siswa->id,
+                            (string) ($kelas->tingkat ?? Semester::tingkatDariNamaKelas((string) $kelas->nama) ?? ''),
+                            (int) $rowTa->id
+                        );
                     } elseif ($history->status !== $statusSiswa) {
                         $history->forceFill(['status' => $statusSiswa])->save();
                     }
@@ -1736,7 +1748,7 @@ class ImportBatchController extends Controller
                 continue;
             }
 
-            $parseImportDate = static function ($value): ?\Carbon\Carbon {
+            $parseImportDate = static function ($value): ?Carbon {
                 if ($value === null || $value === '') {
                     return null;
                 }
@@ -1758,19 +1770,19 @@ class ImportBatchController extends Controller
                         if ($bulan !== null) {
                             $hari = str_pad($m[1], 2, '0', STR_PAD_LEFT);
 
-                            return \Carbon\Carbon::createFromFormat('!Y-m-d', "{$m[3]}-{$bulan}-{$hari}");
+                            return Carbon::createFromFormat('!Y-m-d', "{$m[3]}-{$bulan}-{$hari}");
                         }
                     }
 
                     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
-                        return \Carbon\Carbon::createFromFormat('!Y-m-d', $raw);
+                        return Carbon::createFromFormat('!Y-m-d', $raw);
                     }
 
                     if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $raw)) {
-                        return \Carbon\Carbon::createFromFormat('!d/m/Y', $raw);
+                        return Carbon::createFromFormat('!d/m/Y', $raw);
                     }
 
-                    return \Carbon\Carbon::parse($raw);
+                    return Carbon::parse($raw);
                 } catch (\Throwable $e) {
                     return null;
                 }

@@ -295,7 +295,8 @@ class TeacherClassPromotionTest extends TestCase
 
         $this->from($pageUrl)->actingAs($user)
             ->post(route('guru.kenaikan-kelas.batalkan', $batchId))
-            ->assertRedirect($pageUrl);
+            ->assertRedirect($pageUrl)
+            ->assertSessionHas('success');
 
         $this->assertTrue(DB::table('siswa_riwayat_kelas')
             ->where('siswa_id', $student)

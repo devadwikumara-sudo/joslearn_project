@@ -33,6 +33,11 @@ class SiswaBiodata extends Model
         return $this->hasManyThrough(SiswaNilai::class, SiswaRiwayatKelas::class, 'siswa_id', 'riwayat_kelas_id');
     }
 
+    public function mapelDiikuti(): HasMany
+    {
+        return $this->hasMany(SiswaMapel::class, 'siswa_id');
+    }
+
     public function kehadiran(): HasManyThrough
     {
         return $this->hasManyThrough(SiswaKehadiran::class, SiswaRiwayatKelas::class, 'siswa_id', 'riwayat_kelas_id');
